@@ -58,3 +58,18 @@ class PublicSitemapTests(SimpleTestCase):
                 self.assertEqual(content.count('rel="canonical"'), 1)
                 self.assertNotIn('name="robots" content="noindex"', content.lower())
                 self.assertNotIn("noindex", response.get("X-Robots-Tag", "").lower())
+
+    @override_settings(ALLOWED_HOSTS=["proposalq.com"])
+    def test_robots_advertises_canonical_sitemap(self):
+        response = self.client.get(
+            reverse("robots_txt"), HTTP_HOST="proposalq.com", secure=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"].split(";")[0], "text/plain")
+        lines = response.content.decode().splitlines()
+        self.assertIn("User-agent: *", lines)
+        self.assertIn("Allow: /", lines)
+        self.assertEqual(
+            [line for line in lines if line.startswith("Sitemap:")],
+            ["Sitemap: https://proposalq.com/sitemap.xml"],
+        )
