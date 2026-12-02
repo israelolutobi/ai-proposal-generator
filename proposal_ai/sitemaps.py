@@ -8,7 +8,7 @@ class PublicSitemap(Sitemap):
     protocol = "https"
 
     def items(self):
-        return ["public_home", "pricing", "public_demo"]
+        return ["public_home", "pricing", "public_demo", "freelance_proposal_example"]
 
     def location(self, item):
         return reverse(item)

@@ -244,6 +244,33 @@ body.pq-landing {
     }
 }
 
+.pq-proposal-guide {
+    max-width: 780px;
+}
+
+.pq-proposal-guide section {
+    margin-block: 2.5rem;
+    color: #dbeafe;
+    line-height: 1.7;
+}
+
+.pq-proposal-guide li + li {
+    margin-top: 0.75rem;
+}
+
+.pq-proposal-guide blockquote {
+    margin-inline: 0;
+    padding-inline-start: 1rem;
+    border-inline-start: 3px solid #60a5fa;
+}
+
+.pq-proposal-guide a,
+.pq-section-heading a,
+.demo-heading a {
+    color: #93c5fd;
+    text-decoration: underline;
+}
+
 /* Premium AI product demonstration */
 
 .pq-demo {

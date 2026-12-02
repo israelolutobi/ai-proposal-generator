@@ -4,8 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Interactive Demo | ProposalQ</title>
-    <meta name="description" content="Explore how ProposalQ analyses freelance jobs, prepares proposals and helps track applications.">
+    <title>AI Proposal Generator Demo for Freelancers | ProposalQ</title>
+    <meta name="description" content="Try ProposalQ's interactive demo. Pick a sample freelance job, review its requirements and see a tailored proposal and application timeline.">
     <link rel="canonical" href="https://proposalq.com/demo/">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
     <link rel="stylesheet" href="{% static 'css/landing.css' %}">
@@ -52,8 +52,9 @@
 <main class="demo-page">
     <header class="demo-heading">
         <span class="pq-eyebrow">Interactive product walkthrough</span>
-        <h1>Experience <span class="pq-gradient-text">ProposalQ</span></h1>
+        <h1>Try the <span class="pq-gradient-text">AI proposal generator</span></h1>
         <p>Explore a realistic freelance opportunity, see how requirements can be extracted, review a tailored proposal and follow an example application journey.</p>
+        <p><a href="{% url 'freelance_proposal_example' %}">Read an annotated freelance proposal example</a></p>
     </header>
 
     <div class="demo-workspace">

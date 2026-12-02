@@ -696,7 +696,12 @@ class ProductionStaticTests(SimpleTestCase):
         self.assertEqual(staticfiles_storage.url("css/style.css"), "/static/" + name)
 
     def test_application_logo_and_admin_assets_resolve(self):
-        for asset in ("images/proposallogo.png", "admin/css/base.css", "admin/js/core.js"):
+        for asset in (
+            "images/proposallogo.png",
+            "images/proposallogo-nav.webp",
+            "admin/css/base.css",
+            "admin/js/core.js",
+        ):
             with self.subTest(asset=asset):
                 name = staticfiles_storage.stored_name(asset)
                 self.assertTrue((self.static_root / name).is_file())
@@ -704,11 +709,16 @@ class ProductionStaticTests(SimpleTestCase):
     def test_public_and_login_templates_render_with_manifest(self):
         request = RequestFactory().get("/", secure=True, HTTP_HOST="deployment.invalid")
         request.user = AnonymousUser()
-        for template in ("public_home.html", "login.html", "register.html"):
+        for template in (
+            "public_home.html",
+            "freelance_proposal_example.html",
+            "login.html",
+            "register.html",
+        ):
             with self.subTest(template=template):
                 html = render_to_string(template, request=request)
                 self.assertIn(staticfiles_storage.url("css/style.css"), html)
-                self.assertIn(staticfiles_storage.url("images/proposallogo.png"), html)
+                self.assertIn(staticfiles_storage.url("images/proposallogo-nav.webp"), html)
 
     def test_admin_login_renders_with_manifest_assets(self):
         response = self.client.get(reverse("admin:login"), secure=True, HTTP_HOST="deployment.invalid")

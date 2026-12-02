@@ -1223,6 +1223,10 @@ def public_demo(request):
     return render(request, "public_demo.html")
 
 
+def freelance_proposal_example(request):
+    return render(request, "freelance_proposal_example.html")
+
+
 # Public legal and trust information.
 # Content is developer-controlled, never supplied by visitors.
 def public_legal_page(request, page):

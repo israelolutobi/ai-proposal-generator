@@ -28,7 +28,7 @@ sitemaps = {
 
 
 urlpatterns = [
-    path("robots.txt", lambda request: HttpResponse("User-agent: *\nAllow: /\n", content_type="text/plain"), name="robots_txt"),
+    path("robots.txt", lambda request: HttpResponse("User-agent: *\nAllow: /\n\nSitemap: https://proposalq.com/sitemap.xml\n", content_type="text/plain"), name="robots_txt"),
     path("health/live/", health.live, name="health_live"),
     path("health/ready/", health.ready, name="health_ready"),
     path('admin/', admin.site.urls),
