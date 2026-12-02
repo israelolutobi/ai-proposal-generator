@@ -12,6 +12,11 @@ urlpatterns = [
     path("ai-transparency/", views.public_legal_page, {"page": "ai_transparency"}, name="ai_transparency"),
     path("data-security/", views.public_legal_page, {"page": "data_security"}, name="data_security"),
     path("demo/", views.public_demo, name="public_demo"),
+    path(
+        "freelance-proposal-example/",
+        views.freelance_proposal_example,
+        name="freelance_proposal_example",
+    ),
 
     path("pricing/", billing_views.pricing, name="pricing"),
     path("billing/checkout/", billing_views.checkout, name="billing_checkout"),

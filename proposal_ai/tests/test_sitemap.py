@@ -21,7 +21,7 @@ class PublicSitemapTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
 
-        expected_paths = ["/", "/pricing/", "/demo/"]
+        expected_paths = ["/", "/pricing/", "/demo/", "/freelance-proposal-example/"]
         for path in expected_paths:
             self.assertIn(f"<loc>https://proposalq.com{path}</loc>", content)
         self.assertEqual(content.count("<loc>"), len(expected_paths))
@@ -43,6 +43,7 @@ class PublicSitemapTests(SimpleTestCase):
             ("public_home", "/"),
             ("pricing", "/pricing/"),
             ("public_demo", "/demo/"),
+            ("freelance_proposal_example", "/freelance-proposal-example/"),
         ]:
             with self.subTest(page=name):
                 self.assertEqual(reverse(name), path)
@@ -58,6 +59,38 @@ class PublicSitemapTests(SimpleTestCase):
                 self.assertEqual(content.count('rel="canonical"'), 1)
                 self.assertNotIn('name="robots" content="noindex"', content.lower())
                 self.assertNotIn("noindex", response.get("X-Robots-Tag", "").lower())
+
+    def test_example_and_demo_have_crawlable_contextual_links(self):
+        example = reverse("freelance_proposal_example")
+        demo = reverse("public_demo")
+        home_response = self.client.get(reverse("public_home"))
+        demo_response = self.client.get(demo)
+        example_response = self.client.get(example)
+
+        self.assertContains(
+            home_response,
+            f'<a href="{example}">Read a complete freelance proposal example</a>',
+            html=True,
+        )
+        self.assertContains(
+            home_response,
+            f'<a href="{demo}">try the interactive proposal demo</a>',
+            html=True,
+        )
+        self.assertContains(
+            demo_response,
+            f'<a href="{example}">Read an annotated freelance proposal example</a>',
+            html=True,
+        )
+        self.assertContains(
+            example_response,
+            '<h2 id="sample-proposal">Example proposal for the bike repair shop</h2>',
+            html=True,
+        )
+        self.assertContains(example_response, "<h3>Copy and adapt this outline</h3>", html=True)
+        self.assertContains(
+            example_response, f'<a href="{demo}">Try the interactive proposal demo</a>', html=True
+        )
 
     @override_settings(ALLOWED_HOSTS=["proposalq.com"])
     def test_robots_advertises_canonical_sitemap(self):

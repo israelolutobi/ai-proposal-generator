@@ -1,0 +1,60 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Freelance Proposal Example and Template | ProposalQ</title>
+    <meta name="description" content="Read an annotated freelance proposal for a sample website project, then adapt a five-part template to your next client brief.">
+    <link rel="canonical" href="https://proposalq.com/freelance-proposal-example/">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="stylesheet" href="{% static 'css/landing.css' %}">
+    <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+</head>
+<body class="pq-landing">
+    {% include "partials/public_navbar.html" %}
+
+    <main class="pq-section">
+        <article class="pq-container pq-proposal-guide">
+            <header class="pq-section-heading">
+                <h1>Freelance proposal example and template</h1>
+                <p>Use this fictional website project to see how a freelancer turns a client brief into a concrete scope, then adapt the template to your own work.</p>
+            </header>
+
+            <section aria-labelledby="sample-brief">
+                <h2 id="sample-brief">The client brief</h2>
+                <p>A local bike repair shop wants fewer calls about opening hours and prices. It needs a mobile-friendly website that explains common repairs and lets customers ask for an appointment. The shop supplies its photos and price list and wants to update its own hours.</p>
+            </section>
+
+            <section aria-labelledby="sample-proposal">
+                <h2 id="sample-proposal">Example proposal for the bike repair shop</h2>
+                <p>Hi, I can build a mobile-friendly site that helps riders check your opening hours, understand typical repair costs and request an appointment before they call.</p>
+                <p>I’d build a homepage, a repair and pricing page, and an appointment request page. Requests would go to your shop inbox so your team can confirm availability. I’d also show you how to update hours and prices yourself and leave a short handover guide.</p>
+                <p>We’d start by agreeing on the page content and testing the appointment form with your team. Once I have your photos, price list and site access, I’d allow two weeks for a draft and one round of revisions. My illustrative fixed quote for that scope is £900, with hosting and any live calendar integration quoted separately.</p>
+                <p>Do you already own a domain, and who should receive appointment requests? If you share those details and your current price list, I can confirm the scope and start date.</p>
+            </section>
+
+            <section aria-labelledby="proposal-template">
+                <h2 id="proposal-template">Five parts to adapt for your next proposal</h2>
+                <ol>
+                    <li><strong>Client goal.</strong> Open with what the client wants to achieve. Here, fewer routine calls matters more than the number of pages.</li>
+                    <li><strong>Relevant evidence.</strong> Add one real example of similar work and explain your role. A relevant sample is useful even when you have no client case study to share.</li>
+                    <li><strong>Deliverables.</strong> State what you’ll hand over and define ambiguous terms. In this example, an appointment request goes to an inbox and the shop confirms it manually.</li>
+                    <li><strong>Price and timing.</strong> Give an estimate you can honour. Include the materials you need, when the schedule starts and how many revisions you’ve allowed for.</li>
+                    <li><strong>Next step.</strong> Ask a focused question that can affect the scope or confirm what you need to get started.</li>
+                </ol>
+                <h3>Copy and adapt this outline</h3>
+                <blockquote>
+                    <p>Hi [client name], I can help you [outcome from the brief]. For [similar project], I [specific work you can show].</p>
+                    <p>I’ll deliver [deliverables]. I estimate [timeline] from [start condition] and [fee], which includes [revisions or handover]. I’ll quote [out-of-scope work] separately.</p>
+                    <p>Could you confirm [question that affects scope or timing]?</p>
+                </blockquote>
+                <p>Before sending, check that your experience, availability and pricing are accurate and that you’ve answered each question in the brief.</p>
+                <p><a href="{% url 'public_demo' %}">Try the interactive proposal demo</a> to review more job briefs and sample proposals.</p>
+            </section>
+        </article>
+    </main>
+
+    {% include "partials/public_footer.html" %}
+</body>
+</html>
