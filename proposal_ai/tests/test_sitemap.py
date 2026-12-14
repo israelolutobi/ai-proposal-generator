@@ -21,7 +21,7 @@ class PublicSitemapTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
 
-        expected_paths = ["/", "/pricing/", "/demo/"]
+        expected_paths = ["/", "/pricing/", "/demo/", "/upwork-proposal-generator/"]
         for path in expected_paths:
             self.assertIn(f"<loc>https://proposalq.com{path}</loc>", content)
         self.assertEqual(content.count("<loc>"), len(expected_paths))
@@ -43,6 +43,7 @@ class PublicSitemapTests(SimpleTestCase):
             ("public_home", "/"),
             ("pricing", "/pricing/"),
             ("public_demo", "/demo/"),
+            ("upwork_proposal_generator", "/upwork-proposal-generator/"),
         ]:
             with self.subTest(page=name):
                 self.assertEqual(reverse(name), path)
@@ -68,3 +69,29 @@ class PublicSitemapTests(SimpleTestCase):
         self.assertIn("Analyse freelance job descriptions", content)
         self.assertIn('href="/demo/"', content)
         self.assertEqual(content.count('<link rel="canonical"'), 1)
+
+    @override_settings(ALLOWED_HOSTS=["proposalq.com"])
+    def test_upwork_landing_page_has_useful_content_and_internal_links(self):
+        response = self.client.get(
+            reverse("upwork_proposal_generator"),
+            HTTP_HOST="proposalq.com",
+            secure=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn("<h1>Upwork proposal generator", content)
+        self.assertIn("Example: proposal for a Django API project", content)
+        self.assertIn('href="/demo/"', content)
+        self.assertIn('href="/pricing/"', content)
+        self.assertIn("not affiliated with or endorsed by Upwork", content)
+        self.assertIn(
+            '<link rel="canonical" href="https://proposalq.com/upwork-proposal-generator/">',
+            content,
+        )
+        self.assertEqual(content.count('rel="canonical"'), 1)
+
+    @override_settings(ALLOWED_HOSTS=["proposalq.com"])
+    def test_homepage_links_to_upwork_page(self):
+        response = self.client.get("/", HTTP_HOST="proposalq.com", secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="/upwork-proposal-generator/"')

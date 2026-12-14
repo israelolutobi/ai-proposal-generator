@@ -1,10 +1,12 @@
 from django.urls import path
+from django.views.generic import TemplateView
 from django.contrib.auth import views as auth_views
 from . import views
 from . import billing_views
 
 
 urlpatterns = [
+    path("upwork-proposal-generator/", TemplateView.as_view(template_name="upwork_proposal_generator.html"), name="upwork_proposal_generator"),
     path("terms/", views.public_legal_page, {"page": "terms"}, name="terms"),
     path("privacy/", views.public_legal_page, {"page": "privacy"}, name="privacy"),
     path("cookies/", views.public_legal_page, {"page": "cookies"}, name="cookies"),
