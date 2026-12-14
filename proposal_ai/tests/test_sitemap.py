@@ -58,3 +58,13 @@ class PublicSitemapTests(SimpleTestCase):
                 self.assertEqual(content.count('rel="canonical"'), 1)
                 self.assertNotIn('name="robots" content="noindex"', content.lower())
                 self.assertNotIn("noindex", response.get("X-Robots-Tag", "").lower())
+
+    @override_settings(ALLOWED_HOSTS=["proposalq.com"])
+    def test_homepage_explains_product_and_links_to_demo(self):
+        response = self.client.get("/", HTTP_HOST="proposalq.com", secure=True)
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn("AI proposal generator for freelancers", content)
+        self.assertIn("Analyse freelance job descriptions", content)
+        self.assertIn('href="/demo/"', content)
+        self.assertEqual(content.count('<link rel="canonical"'), 1)
