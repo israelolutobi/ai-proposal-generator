@@ -1,0 +1,113 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upwork Proposal Generator for Freelancers | ProposalQ</title>
+    <meta name="description" content="Prepare personalised Upwork proposal drafts with ProposalQ. Learn how to analyse job posts, use your real experience and review a practical proposal example.">
+    <link rel="canonical" href="https://proposalq.com/upwork-proposal-generator/">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="stylesheet" href="{% static 'css/landing.css' %}">
+    <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+    <style>
+        .pq-upwork-page { padding: 50px 0 90px; }
+        .pq-upwork-page .pq-container { max-width: 1080px; }
+        .pq-upwork-page h1 { font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.14; margin: 18px 0; }
+        .pq-upwork-page h2 { font-size: clamp(1.5rem, 3vw, 2.15rem); line-height: 1.25; margin: 0 0 18px; }
+        .pq-upwork-page p, .pq-upwork-page li { line-height: 1.75; }
+        .pq-upwork-page .pq-upwork-lead { font-size: 1.13rem; max-width: 760px; color: #cbd5e1; }
+        .pq-upwork-page .pq-upwork-section { margin-top: 70px; }
+        .pq-upwork-page .pq-upwork-box { background: #111f35; border: 1px solid #30415c; border-radius: 18px; padding: clamp(20px, 4vw, 34px); }
+        .pq-upwork-page .pq-upwork-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+        .pq-upwork-page .pq-upwork-grid article { background: #111f35; border: 1px solid #30415c; border-radius: 16px; padding: 24px; }
+        .pq-upwork-page .pq-upwork-grid h3 { margin: 0 0 10px; }
+        .pq-upwork-page .pq-upwork-example { white-space: pre-line; }
+        .pq-upwork-page a:not(.pq-button) { color: #93c5fd; text-underline-offset: 3px; }
+        .pq-upwork-page .pq-actions { margin-top: 28px; }
+        .pq-upwork-page .pq-upwork-note { color: #a8b8d0; font-size: 0.94rem; }
+        @media (max-width: 700px) { .pq-upwork-page .pq-upwork-grid { grid-template-columns: 1fr; } .pq-upwork-page { padding-top: 30px; } }
+    </style>
+</head>
+<body class="pq-landing">
+{% if user.is_authenticated %}
+{% include "partials/navbar.html" %}
+{% else %}
+{% include "partials/public_navbar.html" %}
+{% endif %}
+<main class="pq-upwork-page">
+    <section class="pq-container">
+        <p class="pq-eyebrow">AI-assisted freelance applications</p>
+        <h1>Upwork proposal generator for personalised first drafts</h1>
+        <p class="pq-upwork-lead">Turn an Upwork job description into a clearer, more relevant proposal draft. ProposalQ helps you identify what the client needs and prepare a response based on your genuine experience, ready for you to review and submit yourself.</p>
+        <div class="pq-actions">
+            <a class="pq-button pq-button-primary" href="{% url 'public_demo' %}">Explore the interactive demo</a>
+            {% if user.is_authenticated %}
+            <a class="pq-button pq-button-secondary" href="{% url 'dashboard' %}">Go to your dashboard</a>
+            {% elif registration_enabled %}
+            <a class="pq-button pq-button-secondary" href="{% url 'register' %}">Get started free</a>
+            {% else %}
+            <a class="pq-button pq-button-secondary" href="{% url 'login' %}">Log in</a>
+            {% endif %}
+        </div>
+        <p class="pq-upwork-note">ProposalQ is an independent tool. It is not affiliated with or endorsed by Upwork. Review every draft for accuracy before using it.</p>
+    </section>
+
+    <section class="pq-container pq-upwork-section" aria-labelledby="workflow-title">
+        <h2 id="workflow-title">How to prepare a relevant Upwork proposal</h2>
+        <div class="pq-upwork-grid">
+            <article><h3>1. Read the client's brief</h3><p>Identify the project goal, expected deliverables, constraints and any questions the client asks. A generic introduction rarely addresses those details.</p></article>
+            <article><h3>2. Match real experience to the work</h3><p>Choose one or two genuinely relevant skills or past projects. Don't invent credentials, results, portfolio links or years of experience.</p></article>
+            <article><h3>3. Explain your approach</h3><p>Describe the first steps you would take and clarify an important assumption. Keep the response focused on this client's problem.</p></article>
+            <article><h3>4. Review before submitting</h3><p>Check accuracy, tone, length and the job's instructions. You submit the final proposal yourself on Upwork; ProposalQ does not apply automatically.</p></article>
+        </div>
+    </section>
+
+    <section class="pq-container pq-upwork-section" aria-labelledby="example-title">
+        <h2 id="example-title">Example: proposal for a Django API project</h2>
+        <p>Imagine a client needs a Django developer to build REST APIs and connect a third-party service. Below is an <strong>illustrative draft</strong> for a freelancer who genuinely has that experience; it is not a customer outcome or a live AI result.</p>
+        <div class="pq-upwork-box">
+            <p class="pq-upwork-example">Hi,
+
+I see you need REST APIs for your Django application and a reliable integration with an external service. I'd start by reviewing your existing models and the third-party API documentation, then agree on the endpoints and error-handling requirements before implementation.
+
+My relevant experience includes [insert a genuine Django/API project and what you personally delivered]. I can outline milestones for endpoint development, integration tests and deployment once I understand the current codebase.
+
+Do you already have API documentation and a preferred authentication method for the integration?
+
+Thanks,
+[Your name]</p>
+        </div>
+        <p class="pq-upwork-note">The bracketed details must be replaced with your real experience. Avoid submitting unverified AI-generated claims.</p>
+    </section>
+
+    <section class="pq-container pq-upwork-section" aria-labelledby="product-title">
+        <h2 id="product-title">How ProposalQ fits into your workflow</h2>
+        <p>ProposalQ combines job-description analysis, AI-assisted proposal drafting and application tracking in one freelancer workspace. You can explore a simulated example in the <a href="{% url 'public_demo' %}">interactive demo</a>, then review the available plans on the <a href="{% url 'pricing' %}">pricing page</a>.</p>
+        <p>It is a drafting assistant, not a guarantee of interviews or contracts. Your final proposal should reflect your own skills and follow the job posting's requirements.</p>
+    </section>
+
+    <section class="pq-container pq-upwork-section" aria-labelledby="faq-title">
+        <h2 id="faq-title">Frequently asked questions</h2>
+        <div class="pq-upwork-box">
+            <h3>Can ProposalQ submit applications on Upwork for me?</h3>
+            <p>No. ProposalQ helps you draft and organise your application content. You decide what to submit through Upwork.</p>
+            <h3>Should I use an AI draft without reviewing it?</h3>
+            <p>No. Check the draft for factual accuracy, relevant examples, client instructions and your own voice. Never claim experience you do not have.</p>
+            <h3>Can a beginner use this approach?</h3>
+            <p>Yes. Focus on what you understand about the client's task, your transferable experience and an achievable approach rather than inventing past contracts.</p>
+        </div>
+    </section>
+
+    <section class="pq-container pq-upwork-section" aria-labelledby="cta-title">
+        <h2 id="cta-title">See how personalised proposal drafting works</h2>
+        <p>Explore a realistic job post, proposed response and application workflow before creating your own drafts.</p>
+        <div class="pq-actions">
+            <a class="pq-button pq-button-primary" href="{% url 'public_demo' %}">Try the interactive demo</a>
+            <a class="pq-button pq-button-secondary" href="{% url 'pricing' %}">View plans</a>
+        </div>
+    </section>
+</main>
+{% include "partials/public_footer.html" %}
+</body>
+</html>
