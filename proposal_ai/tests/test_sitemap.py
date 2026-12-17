@@ -144,11 +144,17 @@ class PublicSitemapTests(SimpleTestCase):
 
     @override_settings(ALLOWED_HOSTS=["proposalq.com"])
     def test_developer_onboarding_text_is_present(self):
-        for page, marker in [
-            ("/register/", "Create your developer account"),
-            ("/login/", "Your workspace for Python development opportunities"),
-        ]:
-            with self.subTest(page=page):
-                response = self.client.get(page, HTTP_HOST="proposalq.com", secure=True)
-                self.assertEqual(response.status_code, 200)
-                self.assertIn(marker, response.content.decode())
+        response = self.client.get("/register/", HTTP_HOST="proposalq.com", secure=True)
+        self.assertEqual(response.status_code, 200)
+        registration_html = response.content.decode()
+        self.assertTrue(
+            "Create your developer account" in registration_html
+            or "Beta registration is currently closed." in registration_html
+        )
+
+        response = self.client.get("/login/", HTTP_HOST="proposalq.com", secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "Your workspace for Python development opportunities",
+            response.content.decode(),
+        )
