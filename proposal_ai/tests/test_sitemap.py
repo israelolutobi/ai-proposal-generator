@@ -79,7 +79,7 @@ class PublicSitemapTests(SimpleTestCase):
         )
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
-        self.assertIn("<h1>Upwork proposal generator", content)
+        self.assertIn("<h1>Upwork proposal generator for Python developers", content)
         self.assertIn("Example: proposal for a Django API project", content)
         self.assertIn('href="/demo/"', content)
         self.assertIn('href="/pricing/"', content)
@@ -110,3 +110,51 @@ class PublicSitemapTests(SimpleTestCase):
         self.assertIn("Applying for Python or Django jobs on Upwork?", content)
         self.assertIn('href="/upwork-proposal-generator/"', content)
         self.assertEqual(content.count('<link rel="canonical"'), 1)
+
+    @override_settings(ALLOWED_HOSTS=["proposalq.com"])
+    def test_python_positioning_across_public_product_pages(self):
+        cases = [
+            ("/", "Python developers"),
+            ("/pricing/", "Proposal plans for Python developers"),
+            ("/demo/", "Python developer proposal walkthrough"),
+            ("/upwork-proposal-generator/", "Upwork proposal generator for Python developers"),
+        ]
+        for url, marker in cases:
+            with self.subTest(url=url):
+                response = self.client.get(url, HTTP_HOST="proposalq.com", secure=True)
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode()
+                self.assertIn(marker, html)
+                self.assertIn("Python", html)
+                self.assertEqual(html.count('rel="canonical"'), 1)
+
+    @override_settings(ALLOWED_HOSTS=["proposalq.com"])
+    def test_demo_examples_are_technical_python_projects(self):
+        response = self.client.get("/demo/", HTTP_HOST="proposalq.com", secure=True)
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        for marker in [
+            'name: "Django SaaS Development"',
+            'name: "Python API Automation"',
+            'name: "Python Data Pipeline"',
+        ]:
+            self.assertIn(marker, html)
+        self.assertNotIn('name: "UI/UX Dashboard Design"', html)
+        self.assertNotIn('name: "AI Automation"', html)
+
+    @override_settings(ALLOWED_HOSTS=["proposalq.com"])
+    def test_developer_onboarding_text_is_present(self):
+        response = self.client.get("/register/", HTTP_HOST="proposalq.com", secure=True)
+        self.assertEqual(response.status_code, 200)
+        registration_html = response.content.decode()
+        self.assertTrue(
+            "Create your developer account" in registration_html
+            or "Beta registration is currently closed." in registration_html
+        )
+
+        response = self.client.get("/login/", HTTP_HOST="proposalq.com", secure=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            "Your workspace for Python development opportunities",
+            response.content.decode(),
+        )

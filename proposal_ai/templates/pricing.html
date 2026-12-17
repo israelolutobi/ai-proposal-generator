@@ -4,8 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Start with 3 free AI proposals each month. Upgrade to ProposalQ Pro for 50 proposals at £9.99 per month.">
-    <title>Pricing &amp; billing | ProposalQ</title>
+    <meta name="description" content="Plans for Python freelancers: draft technical project proposals and track applications. Start with 3 free AI proposals or choose Pro for £9.99/month.">
+    <title>Python Developer Proposal Tool Pricing | ProposalQ</title>
     <link rel="canonical" href="https://proposalq.com/pricing/">
     <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
     <link rel="stylesheet" href="{% static 'css/pricing.css' %}">
@@ -14,9 +14,9 @@
 {% if user.is_authenticated %}{% include 'partials/navbar.html' %}{% else %}{% include 'partials/public_navbar.html' %}{% endif %}
 <main class="pricing-page">
     <header class="pricing-hero">
-        <p class="eyebrow">MORE OPPORTUNITIES. YOUR VOICE.</p>
-        <h1>A plan for your next opportunity.</h1>
-        <p>Turn your experience into thoughtful proposals.<br>Start free, then make room for more.</p>
+        <p class="eyebrow">PLANS FOR PYTHON &amp; DJANGO FREELANCERS</p>
+        <h1>Proposal plans for Python developers.</h1>
+        <p>Turn your Python, Django and API experience into tailored project proposals.<br>Start free, then make room for more.</p>
 
     </header>
     {% if billing_error %}<div class="notice error" role="alert">{{ billing_error }}</div>{% endif %}
@@ -33,12 +33,12 @@
     {% endif %}
     <div class="plan-grid">
         <section class="plan-card" aria-labelledby="free-title">
-            <p class="eyebrow">A STRONG START</p><h2 id="free-title">Free</h2><p class="price">£0<span> / month</span></p><p class="plan-description">For exploring your next freelance opportunity.</p>
-            <ul><li><strong>3 AI-generated proposals</strong> each month</li><li>Proposals tailored to your profile</li><li>Job detail extraction</li><li>Save proposals and track outcomes</li><li>No payment card required</li></ul>
+            <p class="eyebrow">A STRONG START</p><h2 id="free-title">Free</h2><p class="price">£0<span> / month</span></p><p class="plan-description">For exploring Python development opportunities.</p>
+            <ul><li><strong>3 AI-generated proposals</strong> each month</li><li>Developer proposals tailored to your profile</li><li>Technical job detail extraction</li><li>Save proposals and track outcomes</li><li>No payment card required</li></ul>
             {% if user.is_authenticated %}<a class="button secondary" href="{% url 'dashboard' %}">{% if usage.plan == 'Free' %}Continue on Free{% else %}Go to dashboard{% endif %}</a>{% elif registration_enabled %}<a class="button secondary" href="{% url 'register' %}">Get started free</a>{% else %}<a class="button secondary" href="{% url 'login' %}">Log in to get started</a>{% endif %}
         </section>
         <section class="plan-card pro-card" aria-labelledby="pro-title">
-            <span class="plan-tag">ROOM TO GROW</span><p class="eyebrow">BUILD YOUR MOMENTUM</p><h2 id="pro-title">Pro</h2><p class="price">£9.99<span> / month</span></p><p class="plan-description">For freelancers making their next move.</p>
+            <span class="plan-tag">ROOM TO GROW</span><p class="eyebrow">BUILD YOUR MOMENTUM</p><h2 id="pro-title">Pro</h2><p class="price">£9.99<span> / month</span></p><p class="plan-description">For Python freelancers applying to more technical projects.</p>
             <ul><li><strong>50 AI-generated proposals</strong> each month</li><li>Everything included in Free</li><li>One simple monthly subscription</li><li>Manage payments securely with Stripe</li><li>Cancel renewal at any time</li></ul>
             {% if not billing_enabled %}<button class="button" disabled>Subscriptions coming soon</button>{% elif user.is_authenticated and usage.plan == 'Pro' %}<form action="{% url 'billing_portal' %}" method="post">{% csrf_token %}<button class="button" type="submit">Manage Pro subscription</button></form>{% elif not checkout_allowed %}<button class="button" disabled>Subscriptions coming soon</button>{% elif not user.is_authenticated %}<a class="button" href="{% url 'login' %}">Log in to upgrade</a>{% else %}<form action="{% url 'billing_checkout' %}" method="post">{% csrf_token %}<button class="button" type="submit">Upgrade to Pro · £9.99/month</button></form>{% endif %}
             <p class="card-note">£9.99 GBP billed monthly. No rollover.</p>
@@ -52,7 +52,7 @@
         <details><summary>What happens when I upgrade or cancel?</summary><p>Upgrading raises your current month's allowance to 50, including proposals already generated. Cancelling stops the next renewal; Pro stays available until the paid period ends. You then return to Free with the same month's usage. Your saved proposals, profile and experience stay available.</p></details>
         <details><summary>What if a payment fails?</summary><p>Pro access pauses while payment needs attention. You can keep using your account with Free limits and update your payment method in Manage billing. Pro returns when Stripe confirms an active, paid subscription.</p></details>
     </section>
-    <footer>Built for your next opportunity. <a href="{% url 'public_home' %}">Back to ProposalQ</a></footer>
+    <footer>Built for your next Python project. <a href="{% url 'public_home' %}">Back to ProposalQ</a></footer>
 </main>
 </body>
 </html>
