@@ -65,8 +65,8 @@ class PublicSitemapTests(SimpleTestCase):
         response = self.client.get("/", HTTP_HOST="proposalq.com", secure=True)
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
-        self.assertIn("AI proposal generator for freelancers", content)
-        self.assertIn("Analyse freelance job descriptions", content)
+        self.assertIn("AI proposal generator for Python developers", content)
+        self.assertIn("Analyse technical job descriptions", content)
         self.assertIn('href="/demo/"', content)
         self.assertEqual(content.count('<link rel="canonical"'), 1)
 
@@ -95,3 +95,18 @@ class PublicSitemapTests(SimpleTestCase):
         response = self.client.get("/", HTTP_HOST="proposalq.com", secure=True)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'href="/upwork-proposal-generator/"')
+
+    @override_settings(ALLOWED_HOSTS=["proposalq.com"])
+    def test_homepage_primary_niche_is_python_developers(self):
+        response = self.client.get("/", HTTP_HOST="proposalq.com", secure=True)
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn(
+            "<title>ProposalQ | AI Proposal Generator for Python Developers</title>",
+            content,
+        )
+        self.assertIn("Built primarily for Python and Django freelancers.", content)
+        self.assertIn("Built primarily for Python &amp; Django freelancers", content)
+        self.assertIn("Applying for Python or Django jobs on Upwork?", content)
+        self.assertIn('href="/upwork-proposal-generator/"', content)
+        self.assertEqual(content.count('<link rel="canonical"'), 1)
