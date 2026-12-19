@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from proposal_ai.models import ConnectedProfile, FreelancerProfile, JobPost
 from proposal_ai.forms import ProposalGenerationForm
-from proposal_ai.profile_connections import selected_profile_context
+from proposal_ai.profile_connections import pkce_challenge, selected_profile_context
 
 @override_settings(PROFILE_CONNECTIONS_ENABLED=True,
                    GITHUB_OAUTH_CLIENT_ID="test-client",
@@ -35,6 +35,35 @@ class ConnectedProfileTests(TestCase):
         })
         self.assertRedirects(result, reverse("profile_connections"))
 
+    @override_settings(GITHUB_OAUTH_CLIENT_ID="", GITHUB_OAUTH_CLIENT_SECRET="")
+    def test_github_setup_is_clickable_when_not_configured(self):
+        page = self.client.get(reverse("profile_connections"))
+        self.assertContains(page, reverse("profile_connection_github_setup"))
+        self.assertContains(page, "Set up GitHub connection")
+        self.assertContains(page, "Add my work experience")
+        self.assertContains(page, "both")
+        start = self.client.get(reverse("profile_connection_start", args=["github"]))
+        self.assertRedirects(start, reverse("profile_connection_github_setup"))
+        response = self.client.get(reverse("profile_connection_github_setup"), secure=True,
+                                   HTTP_HOST="localhost:8000")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "https://localhost:8000/connections/callback/github/")
+        self.assertNotContains(response, "test-secret")
+
+    def test_github_start_uses_pkce_and_callback_is_one_time(self):
+        start = self.client.get(reverse("profile_connection_start", args=["github"]))
+        args = parse_qs(urlsplit(start.url).query)
+        self.assertEqual(args["code_challenge_method"], ["S256"])
+        self.assertEqual(args["code_challenge"], [
+            pkce_challenge(self.client.session["profile_oauth_state"]["verifier"])
+        ])
+        with patch("proposal_ai.profile_connections.requests.post") as token:
+            self.client.get(reverse("profile_connection_callback", args=["github"]), {
+                "state": "bad", "code": "unexpected"
+            })
+            self.assertNotIn("profile_oauth_state", self.client.session)
+            self.assertFalse(token.called)
+
     def test_invalid_oauth_state_cannot_import(self):
         response = self.client.get(reverse("profile_connection_callback", args=["github"]),
                                    {"code": "bogus", "state": "bad"})
@@ -58,10 +87,18 @@ class ConnectedProfileTests(TestCase):
         ]
         get.side_effect = [user_response, repos_response]
         start = self.client.get(reverse("profile_connection_start", args=["github"]))
-        state = parse_qs(urlsplit(start.url).query)["state"][0]
+        args = parse_qs(urlsplit(start.url).query)
+        state = args["state"][0]
+        self.assertEqual(args["code_challenge_method"], ["S256"])
+        session_state = self.client.session["profile_oauth_state"]
+        self.assertEqual(args["code_challenge"], [pkce_challenge(session_state["verifier"])])
         callback = self.client.get(reverse("profile_connection_callback", args=["github"]),
                                    {"state": state, "code": "test-code"})
         self.assertRedirects(callback, reverse("profile_connection_review", args=["github"]))
+        self.assertIn("code_verifier", post.call_args.kwargs["data"])
+        self.assertEqual(get.call_args_list[1].args[0], "https://api.github.com/users/someone/repos")
+        self.assertNotIn("repo", args.get("scope", [""])[0].split())
+        self.assertNotIn("profile_oauth_state", self.client.session)
         profile = ConnectedProfile.objects.get(user=self.user)
         self.assertFalse(profile.include_in_proposals)
         self.assertNotIn("test-token-never-save", str(profile.__dict__))
@@ -173,6 +210,13 @@ class ConnectedProfileTests(TestCase):
         )
         self.assertTrue(opted_in.is_valid(), opted_in.errors)
         self.assertTrue(opted_in.cleaned_data["use_connected_facts"])
+
+    def test_manual_profile_entry_is_available_alongside_connections(self):
+        page = self.client.get(reverse("create_freelancer_profile"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "or use both together")
+        self.assertContains(page, 'id="pq-profile-form"')
+        self.assertContains(page, reverse("profile_connections"))
 
     def test_combined_review_cannot_edit_other_account_imports(self):
         other = get_user_model().objects.create_user(username="external-owner", password="test-pass")

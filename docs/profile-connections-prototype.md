@@ -55,3 +55,12 @@ minimal freelancer profile instead of completing the manual experience fields.
   generated proposal documents may still contain text that used those facts.
 - No Upwork OAuth or broader LinkedIn work-history import is enabled: approval
   and permitted scopes are required first.
+
+
+## GitHub-first OAuth and UX test (19 Dec 2026)
+
+- GitHub is Phase 1. When credentials are absent, the connection CTA opens a developer setup page (not a misleading external authorisation). Existing manual profile and work experience can be used alongside approved imports.
+- GitHub OAuth now uses session-bound state and S256 PKCE, requests read:user and imports from the public /users/{login}/repos endpoint only. Tokens are discarded after one-time import.
+- LinkedIn is next phase; Upwork remains blocked on commercial API permissions.
+- Register your OAuth app through https://github.com/settings/developers and use the exact callback URL displayed in the running development environment. Never put OAuth secrets in chat, customer forms, repository files or screenshots.
+- Production remains disabled by default and the PR remains a draft.

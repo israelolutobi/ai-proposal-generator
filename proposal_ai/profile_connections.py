@@ -1,6 +1,8 @@
 """Optional one-time OAuth imports. Store selected facts, never provider tokens."""
+import base64
+import hashlib
 import secrets
-from urllib.parse import urlencode
+from urllib.parse import urlencode, quote
 import requests
 from django.conf import settings
 from django.contrib import messages
@@ -45,6 +47,12 @@ def callback_url(request, provider):
 
 def clean(value, length=260):
     return " ".join(str(value or "").split())[:length]
+
+
+def pkce_challenge(verifier):
+    """S256 PKCE for GitHub's authorization-code flow."""
+    hashed = hashlib.sha256(verifier.encode("ascii")).digest()
+    return base64.urlsafe_b64encode(hashed).rstrip(b"=").decode("ascii")
 
 def public_github_facts(account, repos):
     result = []
@@ -107,6 +115,19 @@ def index(request):
 
 
 @login_required
+@require_GET
+def github_setup(request):
+    """Explain developer setup without accepting or storing credentials on-site."""
+    ensure_enabled()
+    client_id, client_secret = credentials("github")
+    return render(request, "github_connection_setup.html", {
+        "configured": bool(client_id and client_secret),
+        "callback_url": callback_url(request, "github"),
+        "homepage_url": request.build_absolute_uri(reverse("public_home")),
+    })
+
+
+@login_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def review_all(request):
     """One consent screen combining several approved provider snapshots.
@@ -155,15 +176,24 @@ def start(request, provider):
     ensure_enabled()
     client_id, secret = credentials(provider)
     if not client_id or not secret:
+        if provider == "github":
+            return redirect("profile_connection_github_setup")
         messages.error(request, "This provider has not been configured for testing.")
         return redirect("profile_connections")
     state = secrets.token_urlsafe(32)
-    request.session["profile_oauth_state"] = {"provider": provider, "state": state}
-    query = urlencode({
+    pending = {"provider": provider, "state": state}
+    options = {
         "response_type": "code", "client_id": client_id,
         "redirect_uri": callback_url(request, provider), "state": state,
         "scope": PROVIDERS[provider]["scope"],
-    })
+    }
+    if provider == "github":
+        verifier = secrets.token_urlsafe(48)
+        pending["verifier"] = verifier
+        options["code_challenge"] = pkce_challenge(verifier)
+        options["code_challenge_method"] = "S256"
+    request.session["profile_oauth_state"] = pending
+    query = urlencode(options)
     return HttpResponseRedirect(PROVIDERS[provider]["authorize"] + "?" + query)
 
 def api_get(url, token, *, params=None):
@@ -191,20 +221,33 @@ def callback(request, provider):
         messages.error(request, "The connection was not completed.")
         return redirect("profile_connections")
     try:
-        response = requests.post(PROVIDERS[provider]["token"], data={
+        token_data = {
             "grant_type": "authorization_code", "client_id": client_id,
             "client_secret": secret, "code": code,
             "redirect_uri": callback_url(request, provider),
-        }, headers={"Accept": "application/json"}, timeout=10)
+        }
+        if provider == "github":
+            verifier = state.get("verifier")
+            if not isinstance(verifier, str) or not 43 <= len(verifier) <= 128:
+                raise ValueError("Missing GitHub PKCE verifier")
+            token_data["code_verifier"] = verifier
+        response = requests.post(PROVIDERS[provider]["token"], data=token_data,
+                                 headers={"Accept": "application/json"}, timeout=10)
         response.raise_for_status()
         token = response.json().get("access_token")
         if not token:
             raise ValueError("No access token")
         if provider == "github":
             info = api_get("https://api.github.com/user", token)
-            repos = api_get("https://api.github.com/user/repos", token, params={
-                "affiliation": "owner", "visibility": "public", "per_page": 20, "sort": "pushed",
-            })
+            # This public endpoint never returns private repository metadata.
+            # No 'repo' or 'public_repo' OAuth permissions are requested.
+            login = info.get("login")
+            if not isinstance(login, str) or not login or len(login) > 80:
+                raise ValueError("GitHub account has no valid login")
+            repos = api_get("https://api.github.com/users/" + quote(login, safe="") + "/repos",
+                            token, params={
+                                "type": "owner", "per_page": 20, "sort": "pushed",
+                            })
             if not isinstance(repos, list):
                 raise ValueError("Unexpected repository response")
             facts = public_github_facts(info, repos)

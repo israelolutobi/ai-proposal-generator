@@ -8,6 +8,7 @@ from . import profile_connections
 
 urlpatterns = [
     path("connections/", profile_connections.index, name="profile_connections"),
+    path("connections/setup/github/", profile_connections.github_setup, name="profile_connection_github_setup"),
     path("connections/review-all/", profile_connections.review_all, name="profile_connections_review_all"),
     path("connections/connect/<str:provider>/", profile_connections.start, name="profile_connection_start"),
     path("connections/callback/<str:provider>/", profile_connections.callback, name="profile_connection_callback"),

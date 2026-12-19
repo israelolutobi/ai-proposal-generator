@@ -121,9 +121,12 @@
 
         {% if profile_connections_enabled %}
         <section style="padding:18px;border:1px solid #334155;background:#17243b;border-radius:12px;margin-bottom:26px">
-          <h2 style="margin-top:0;font-size:21px;">Prefer to connect an account?</h2>
-          <p style="color:#cbd5e1;line-height:1.6;">Import eligible professional details from GitHub or LinkedIn, review them and continue without entering work history. Upwork access requires approval. You can always edit your manual profile later.</p>
-          <a href="{% url 'profile_connections' %}" style="display:inline-block;padding:12px 16px;background:#2563eb;color:#fff;border-radius:9px;text-decoration:none;font-weight:bold">Connect an account instead</a>
+          <h2 style="margin-top:0;font-size:21px;">Build your profile your way</h2>
+          <p style="color:#cbd5e1;line-height:1.6;">You can connect GitHub, enter your experience manually, <strong>or use both together</strong>. You decide what imported information ProposalQ may use, and you can edit your own details at any time. LinkedIn and Upwork integrations are planned separately.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <a href="{% url 'profile_connections' %}" style="display:inline-block;padding:12px 16px;background:#2563eb;color:#fff;border-radius:9px;text-decoration:none;font-weight:bold">Explore GitHub connection</a>
+            <a href="#pq-profile-form" style="display:inline-block;padding:12px 16px;border:1px solid #64748b;color:#e2e8f0;border-radius:9px;text-decoration:none;font-weight:bold">Enter details manually</a>
+          </div>
         </section>
         {% endif %}
 
@@ -136,7 +139,7 @@
             </div>
         {% endif %}
 
-        <form method="POST">
+        <form method="POST" id="pq-profile-form">
 
             {% csrf_token %}
             {% include "ai_request_identity.html" with ai_nonce=summary_nonce %}
