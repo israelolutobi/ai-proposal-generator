@@ -30,6 +30,12 @@ jobs:
           APP_ENV: development
           DATABASE_URL: ''
         run: python manage.py makemigrations --check --dry-run
+      - name: Build static assets for template rendering
+        env:
+          SECRET_KEY: test-only-placeholder-not-for-production
+          APP_ENV: development
+          DATABASE_URL: ''
+        run: python manage.py collectstatic --noinput
       - name: Test profile connection flow with external APIs mocked
         env:
           SECRET_KEY: test-only-placeholder-not-for-production
