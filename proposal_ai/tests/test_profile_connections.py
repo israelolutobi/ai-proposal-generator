@@ -67,6 +67,48 @@ class ConnectedProfileTests(TestCase):
             self.assertNotIn("profile_oauth_state", self.client.session)
             self.assertFalse(token.called)
 
+    def test_profile_library_preserves_manual_and_imported_information(self):
+        FreelancerProfile.objects.create(user=self.user, professional_title="Python freelancer",
+                                         profile_summary="API backend development")
+        WorkExperience.objects.create(user=self.user, job_title="Sample project",
+                                      tasks="Built an internal API")
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="10",
+            display_name="Coder", facts=[
+                {"id":"one","text":"First public repository"},
+                {"id":"two","text":"Second public repository"},
+            ])
+        url = reverse("profile_library")
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "My Profile Library")
+        self.assertContains(page, "Sample project")
+        self.assertContains(page, "First public repository")
+        self.assertContains(page, "Choose all from GitHub")
+        saved = self.client.post(url, {
+            "selected_github": ["one", "two"],
+            "enable_github": "on",
+        })
+        self.assertRedirects(saved, url)
+        source.refresh_from_db()
+        self.assertTrue(source.include_in_proposals)
+        self.assertEqual(source.selected_ids, ["one", "two"])
+        self.assertIn("Second public repository", selected_profile_context(self.user))
+        self.assertTrue(WorkExperience.objects.filter(user=self.user, job_title="Sample project").exists())
+
+    def test_profile_library_is_isolated_from_other_users(self):
+        other = get_user_model().objects.create_user(username="other-library", password="test-pass")
+        ConnectedProfile.objects.create(user=other, provider="github", provider_user_id="99",
+                                        display_name="Hidden person",
+                                        facts=[{"id":"secret","text":"Never public data"}],
+                                        selected_ids=["secret"], include_in_proposals=True)
+        page=self.client.get(reverse("profile_library"))
+        self.assertNotContains(page, "Never public data")
+        self.client.post(reverse("profile_library"), {"selected_github":["secret"], "enable_github":"on"})
+        source = ConnectedProfile.objects.get(user=other)
+        self.assertEqual(source.selected_ids, ["secret"])
+        self.assertTrue(source.include_in_proposals)
+
     def test_source_picker_onboarding_supports_multiple_choices(self):
         page = self.client.get(reverse("create_freelancer_profile"))
         self.assertContains(page, "How would you like to build your profile?")

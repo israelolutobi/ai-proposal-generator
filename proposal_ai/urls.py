@@ -11,6 +11,7 @@ urlpatterns = [
     path("connections/toggle/<str:provider>/", profile_connections.toggle_source, name="profile_connection_toggle"),
     path("connections/setup/github/", profile_connections.github_setup, name="profile_connection_github_setup"),
     path("connections/review-all/", profile_connections.review_all, name="profile_connections_review_all"),
+    path("connections/library/", profile_connections.review_all, name="profile_library"),
     path("connections/connect/<str:provider>/", profile_connections.start, name="profile_connection_start"),
     path("connections/callback/<str:provider>/", profile_connections.callback, name="profile_connection_callback"),
     path("connections/review/<str:provider>/", profile_connections.review, name="profile_connection_review"),

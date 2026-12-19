@@ -87,3 +87,26 @@ minimal freelancer profile instead of completing the manual experience fields.
   customer onboarding.
 - GitHub OAuth credentials must still be registered and verified in a
   non-production environment. None are committed or embedded in templates.
+
+
+## Persistent Profile Library — initial implementation
+- The profile collection lives at `/connections/library/`, available regardless
+  of whether the freelancer starts with manual entry or an account connection.
+- Manual profile fields and work-experience records remain in their existing
+  tables; provider imported snapshots remain source-labelled in ConnectedProfile.
+- The library displays saved information together, per-provider selected item
+  counts, individually selectable imported facts, source-wide choose all / clear,
+  and source-level consent. All updates remain server-validated and user-scoped.
+- After choosing facts the user returns to their library, and can add another
+  connection, enter more manual details, or continue to the generator.
+- The library uses simple client-side filtering for the small GitHub prototype
+  only; it is NOT an architecture for thousands of Upwork/LinkedIn records.
+- Before importing large histories, replace the per-provider JSON snapshot
+  with a normalised evidence table with stable external IDs, source provenance,
+  types, categories, pagination, deduplication, incremental fetch, and explicit
+  reviewed/selected/ignored state. Never silently overwrite user decisions on
+  refresh. Data import volume and provider scopes must be independently approved.
+- Developer-only GitHub setup link appears when OAuth credentials are absent
+  and DEBUG is on and the test user is staff. Customers will not see developer
+  setup instructions. GitHub OAuth cannot run until the app is registered and
+  its client credentials configured.

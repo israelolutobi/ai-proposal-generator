@@ -127,7 +127,8 @@
     <section aria-label="Optional professional profiles" style="padding:20px;background:#111c30;border:1px solid #334155;border-radius:12px;margin-bottom:26px">
         <h2 style="margin-top:0">Professional connections (optional)</h2>
         <p style="color:#cbd5e1">Use GitHub or LinkedIn information you approve to personalise proposals. Upwork requires platform approval. Manual entry always remains available.</p>
-        <a href="{% url 'profile_connections' %}" style="display:inline-block;padding:12px 17px;background:#2563eb;color:white;text-decoration:none;border-radius:8px;font-weight:bold">Manage connections and review information</a>
+        <a href="{% url 'profile_library' %}" style="display:inline-block;padding:12px 17px;background:#2563eb;color:white;text-decoration:none;border-radius:8px;font-weight:bold">Open my Profile Library</a>
+        <a href="{% url 'profile_connections' %}" style="display:inline-block;margin:8px 0 0 12px;color:#93c5fd;font-weight:bold">Add another source</a>
     </section>
     {% endif %}
     {% if subscription_usage %}

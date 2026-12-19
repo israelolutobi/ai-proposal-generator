@@ -13,7 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
-from .models import ConnectedProfile, FreelancerProfile
+from .models import ConnectedProfile, FreelancerProfile, WorkExperience
 
 PROVIDERS = {
     "github": {
@@ -43,7 +43,8 @@ def profile_source_cards(user):
     github_client, github_secret = credentials("github")
     return [
         {"provider": "github", "label": "GitHub", "source": imported.get("github"),
-         "configured": bool(github_client and github_secret)},
+         "configured": bool(github_client and github_secret),
+         "developer_setup": bool(getattr(settings, "DEBUG", False) and user.is_staff)},
         {"provider": "linkedin", "label": "LinkedIn", "source": imported.get("linkedin"),
          "configured": False},  # Phase 2: not offered until validated.
         {"provider": "upwork", "label": "Upwork", "source": imported.get("upwork"),
@@ -190,11 +191,24 @@ def review_all(request):
                 FreelancerProfile.objects.get_or_create(
                     user=request.user, defaults={"professional_title": "Freelancer", "profile_summary": ""}
                 )
-        messages.success(request, "Your combined profile choices were saved.")
+        messages.success(request, "Your Profile Library is updated. You can add another source or generate a proposal.")
+        if request.path == reverse("profile_library"):
+            return redirect("profile_library")
         return redirect("profile_connections")
 
+    profile = FreelancerProfile.objects.filter(user=request.user).first()
+    experiences = list(WorkExperience.objects.filter(user=request.user).order_by("-created_at", "-pk"))
+    for source in sources:
+        # Presentation-only metadata. The source snapshots stay unchanged.
+        items = [item for item in source.facts if isinstance(item, dict)]
+        source.display_fact_count = len(items)
+        source.display_selected_count = sum(1 for item in items if item.get("id") in source.selected_ids)
     return render(request, "review_connected_facts.html", {
         "sources": sources,
+        "profile": profile,
+        "experiences": experiences,
+        "source_count": len(sources),
+        "approved_count": sum(s.display_selected_count for s in sources if s.include_in_proposals),
         "active_context": selected_profile_context(request.user),
     })
 
@@ -305,7 +319,7 @@ def callback(request, provider):
         # Only a script-opened same-origin callback can close itself.
         # A manual fallback link is shown if the opener is unavailable.
         return render(request, "github_oauth_popup_complete.html", {
-            "next_url": reverse("profile_connections"),
+            "next_url": reverse("profile_library"),
         })
     return redirect("profile_connection_review", provider=provider)
 
@@ -332,8 +346,8 @@ def review(request, provider):
                 user=request.user,
                 defaults={"professional_title": "Freelancer", "profile_summary": ""},
             )
-        messages.success(request, "Your profile selections have been saved.")
-        return redirect("profile_connections")
+        messages.success(request, "Your selected details have been saved in your Profile Library.")
+        return redirect("profile_library")
     return render(request, "profile_connections.html", {
         "review": source, "selected_ids": source.selected_ids, "cards": [],
     })

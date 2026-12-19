@@ -125,6 +125,7 @@
           <h2 style="margin-top:0;font-size:22px;">How would you like to build your profile?</h2>
           <p style="color:#cbd5e1;line-height:1.6;">Choose one or more sources. Connect GitHub to import public details automatically, then add anything missing yourself. Your own profile and imported details work together.</p>
           {% include "partials/profile_source_picker.html" with cards=profile_source_cards onboarding=True %}
+          <p style="margin:15px 0 0"><a href="{% url 'profile_library' %}" style="color:#93c5fd;font-weight:bold">View my saved Profile Library &rarr;</a></p>
         </section>
         {% endif %}
 

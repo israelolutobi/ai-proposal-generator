@@ -1,32 +1,128 @@
 {% load static %}
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Review combined information | ProposalQ</title>
-<link rel="stylesheet" href="{% static 'css/style.css' %}"><link rel="stylesheet" href="{% static 'css/navigation.css' %}">
-<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}"></head><body>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>My Profile Library | ProposalQ</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
+</head><body>
 {% include "partials/navbar.html" %}
-<main class="pc-page"><a class="pc-back" href="{% url 'profile_connections' %}">&larr; Back to connections</a>
-<section class="pc-intro"><p class="pc-kicker">Your approved information</p>
-<h1>Review your combined professional information</h1>
-<p>Combine approved external information with your manual professional profile and work history. Select individual facts and enable each source to use them.</p></section>
-{% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
-{% if sources %}
-<form method="post">{% csrf_token %}
-{% for source in sources %}
-<section class="pc-panel"><h2>{{ source.get_provider_display }} — {{ source.display_name }}</h2>
-<p>Imported details (one-time snapshot):</p>
-{% for fact in source.facts %}
-<label class="pc-fact"><input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}><span>{{ fact.text }}</span></label>
-{% empty %}<p>No usable information was imported.</p>{% endfor %}
-<label class="pc-fact"><input type="checkbox" name="enable_{{ source.provider }}" {% if source.include_in_proposals %}checked{% endif %}>
-<span>Allow ProposalQ to consider selected {{ source.get_provider_display }} facts in future proposals; this can be disabled for each job.</span></label>
-</section>{% endfor %}
-<div class="pc-actions"><button class="pc-btn" type="submit">Save combined selections</button>
-<a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">Edit my profile</a>
-<a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add experience</a></div></form>
-{% if active_context %}<details class="pc-disclosure"><summary>Preview approved data sent to the generator</summary>
-<pre class="pc-code">{{ active_context }}</pre></details>{% endif %}
-{% else %}
-<section class="pc-panel"><p>No external accounts imported yet.</p>
-<a class="pc-btn" href="{% url 'profile_connections' %}">Back to connections</a></section>
-{% endif %}
-</main></body></html>
+<main class="pc-page" id="profile-library">
+  <a class="pc-back" href="{% url 'profile_connections' %}">&larr; Add or manage information sources</a>
+  <section class="pc-intro">
+    <p class="pc-kicker">Your private professional information</p>
+    <h1>My Profile Library</h1>
+    <p>This is your growing collection of skills, projects and experience. Information from your accounts stays labelled by source and you choose what ProposalQ may use. You can add sources in any order and return whenever you like.</p>
+    <div class="pc-stat-grid" aria-label="Your profile library summary">
+      <div class="pc-stat"><strong>{{ experiences|length }}</strong><span>Manual experience records</span></div>
+      <div class="pc-stat"><strong>{{ source_count }}</strong><span>Imported sources</span></div>
+      <div class="pc-stat"><strong>{{ approved_count }}</strong><span>Approved imported facts</span></div>
+    </div>
+  </section>
+
+  {% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
+
+  <section class="pc-panel" aria-label="Manually entered professional information">
+    <p class="pc-kicker">Information you entered</p>
+    <h2>My manual profile and experience</h2>
+    {% if profile %}
+      <div class="pc-library-row">
+        <strong>{{ profile.professional_title }}</strong>
+        {% if profile.profile_summary %}<p>{{ profile.profile_summary|truncatechars:450 }}</p>{% else %}<p>Optional profile summary not yet entered.</p>{% endif %}
+      </div>
+    {% else %}
+      <p>No manual profile saved yet. This is optional if you want to use approved imported facts first.</p>
+    {% endif %}
+    {% for experience in experiences %}
+      <div class="pc-library-row">
+        <strong>{{ experience.job_title }}</strong>
+        {% if experience.company_or_project %}<p>{{ experience.company_or_project }}</p>{% endif %}
+        <p>{{ experience.tasks|truncatechars:220 }}</p>
+        <a href="{% url 'edit_work_experience' experience.pk %}">Edit this record</a>
+      </div>
+    {% empty %}
+      <p>No manually entered experience records yet.</p>
+    {% endfor %}
+    <div class="pc-actions">
+      <a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">Add or edit manual profile</a>
+      <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add a project or work experience</a>
+    </div>
+  </section>
+
+  <section class="pc-intro">
+    <p class="pc-kicker">Information from connected accounts</p>
+    <h2>Choose what to include</h2>
+    <p>Keep everything, select individual items, or disable an entire source. An imported fact is not proof you personally completed a project; review accuracy before using it in a proposal.</p>
+    {% if sources %}
+    <form method="post" action="{% url 'profile_library' %}" id="pc-library-form">
+      {% csrf_token %}
+      {% for source in sources %}
+        <section class="pc-panel pc-source-detail" data-pc-source>
+          <h3>{{ source.get_provider_display }} <span class="pc-muted">— {{ source.display_name }}</span></h3>
+          <p class="pc-muted">Last imported {{ source.imported_at|date:"j M Y, H:i" }}. {{ source.display_fact_count }} items available; {{ source.display_selected_count }} selected.</p>
+          <label class="pc-fact">
+            <input type="checkbox" name="enable_{{ source.provider }}" {% if source.include_in_proposals %}checked{% endif %}>
+            <span><strong>Allow ProposalQ to consider my selected {{ source.get_provider_display }} information in proposals.</strong> You may exclude it from individual proposals later.</span>
+          </label>
+          <details class="pc-disclosure" open>
+            <summary>Review {{ source.get_provider_display }} imported items</summary>
+            <div class="pc-actions">
+              <button class="pc-btn pc-btn--outline" type="button" data-pc-select-all>Choose all from {{ source.get_provider_display }}</button>
+              <button class="pc-btn pc-btn--outline" type="button" data-pc-select-none>Clear this source</button>
+            </div>
+            <label for="pc-search-{{ source.provider }}" class="pc-search-label">Find an imported item</label>
+            <input id="pc-search-{{ source.provider }}" class="pc-library-search" type="search" placeholder="Filter visible items..." data-pc-filter>
+            <p class="pc-muted pc-filter-note">Filtering only changes what is visible. Save your selection below when finished.</p>
+            {% for fact in source.facts %}
+              <label class="pc-fact" data-pc-fact>
+                <input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
+                <span>{{ fact.text }}</span>
+              </label>
+            {% empty %}<p>No imported details are available from this source.</p>{% endfor %}
+          </details>
+        </section>
+      {% endfor %}
+      <div class="pc-actions">
+        <button class="pc-btn" type="submit">Save my Profile Library choices</button>
+        <a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">Add another source</a>
+      </div>
+    </form>
+    {% else %}
+      <div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connections' %}">Connect my first account</a></div>
+    {% endif %}
+  </section>
+
+  <section class="pc-panel">
+    <h2>What would you like to do next?</h2>
+    <p>You can return to this library to add more professional information whenever you wish. Nothing forces you to complete all sources at once.</p>
+    <div class="pc-actions">
+      <a class="pc-btn" href="{% url 'profile_connections' %}">Add another information source</a>
+      <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Continue to proposal generator</a>
+    </div>
+    {% if active_context %}
+      <details class="pc-disclosure"><summary>Preview currently approved imported facts</summary>
+      <pre class="pc-code">{{ active_context }}</pre></details>
+    {% endif %}
+  </section>
+</main>
+<script>
+(function(){
+  "use strict";
+  document.querySelectorAll("[data-pc-source]").forEach(function(section){
+    var checkboxes = Array.from(section.querySelectorAll("[data-pc-fact] input[type=checkbox]"));
+    var allButton=section.querySelector("[data-pc-select-all]");
+    var noneButton=section.querySelector("[data-pc-select-none]");
+    var filter=section.querySelector("[data-pc-filter]");
+    if(allButton) allButton.addEventListener("click",function(){checkboxes.forEach(function(x){x.checked=true;});});
+    if(noneButton) noneButton.addEventListener("click",function(){checkboxes.forEach(function(x){x.checked=false;});});
+    if(filter) filter.addEventListener("input",function(){
+      var term=filter.value.trim().toLowerCase();
+      section.querySelectorAll("[data-pc-fact]").forEach(function(row){
+        row.hidden=term && row.textContent.toLowerCase().indexOf(term)===-1;
+      });
+    });
+  });
+})();
+</script></body></html>
