@@ -77,6 +77,32 @@
 <script>
 (function () {
   "use strict";
+  function refreshWithoutLosingManualWork(confirmed) {
+    var manualForm = document.getElementById("pq-profile-form");
+    var dirty = manualForm && Array.from(manualForm.elements).some(function (field) {
+      if (!field || field.type === "hidden" || field.type === "submit" || field.type === "button") return false;
+      if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
+      if (field.tagName === "TEXTAREA" || field.tagName === "INPUT") return field.value !== field.defaultValue;
+      return false;
+    });
+    if (!dirty) {
+      window.location.reload();
+      return;
+    }
+    var picker = document.querySelector("[data-pq-source-picker]");
+    if (!picker) return;
+    var status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.className = "pc-msg";
+    status.textContent = confirmed
+      ? "GitHub information was imported. Your unsaved manual details are still here. Save them before reviewing the connected facts."
+      : "The GitHub window closed. Your unsaved manual details are preserved; you can review connected accounts after saving.";
+    var link = document.createElement("a");
+    link.href = "/connections/";
+    link.textContent = " Review connected accounts";
+    status.appendChild(link);
+    picker.appendChild(status);
+  }
   function launchGitHub(url) {
     if (!url) return;
     var sep = url.indexOf("?") < 0 ? "?" : "&";
@@ -93,7 +119,7 @@
       try {
         if (popup.closed) {
           window.clearInterval(timer);
-          window.location.reload();
+          refreshWithoutLosingManualWork(false);
         }
       } catch (_) {}
       if (checks > 360) window.clearInterval(timer);
@@ -132,7 +158,7 @@
   function acceptEvent(data) {
     if (!data || data.type !== "proposalq:oauth-complete" ||
         data.provider !== "github") return;
-    window.location.reload();
+    refreshWithoutLosingManualWork(true);
   }
   try {
     var channel = new BroadcastChannel("proposalq-profile-connect");
