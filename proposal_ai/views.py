@@ -4,6 +4,7 @@ from django.db import DatabaseError, IntegrityError
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
+from . import profile_connections
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
@@ -276,6 +277,10 @@ def create_freelancer_profile(request):
             "next_page": next_page,
             "page_title": page_title,
             "profile_connections_enabled": getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False),
+            "profile_source_cards": (
+                profile_connections.profile_source_cards(request.user)
+                if getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False) else []
+            ),
             "page_description": page_description,
             "button_text": button_text,
         },

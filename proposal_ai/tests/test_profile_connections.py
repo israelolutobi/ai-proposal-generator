@@ -64,6 +64,38 @@ class ConnectedProfileTests(TestCase):
             self.assertNotIn("profile_oauth_state", self.client.session)
             self.assertFalse(token.called)
 
+    def test_source_picker_onboarding_supports_multiple_choices(self):
+        page = self.client.get(reverse("create_freelancer_profile"))
+        self.assertContains(page, "How would you like to build your profile?")
+        self.assertContains(page, 'data-pq-source="manual"')
+        self.assertContains(page, 'data-pq-source="github"')
+        self.assertContains(page, 'data-pq-source="linkedin"')
+        self.assertContains(page, 'data-pq-source="upwork"')
+        self.assertContains(page, 'id="pq-profile-form"')
+
+    def test_source_toggle_requires_imported_and_reviewed_facts(self):
+        url = reverse("profile_connection_toggle", args=["github"])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="2",
+            display_name="Test", facts=[{"id":"bio","text":"Python"}],
+        )
+        self.assertRedirects(self.client.post(url, {"enabled": "on"}),
+                             reverse("profile_connection_review", args=["github"]))
+        source.refresh_from_db()
+        self.assertFalse(source.include_in_proposals)
+        source.selected_ids = ["bio"]
+        source.save(update_fields=["selected_ids"])
+        self.assertRedirects(self.client.post(url, {"enabled": "on"}),
+                             reverse("profile_connections"))
+        source.refresh_from_db()
+        self.assertTrue(source.include_in_proposals)
+        self.assertRedirects(self.client.post(url), reverse("profile_connections"))
+        source.refresh_from_db()
+        self.assertFalse(source.include_in_proposals)
+        self.assertEqual(source.selected_ids, ["bio"])
+
     def test_invalid_oauth_state_cannot_import(self):
         response = self.client.get(reverse("profile_connection_callback", args=["github"]),
                                    {"code": "bogus", "state": "bad"})
@@ -210,6 +242,26 @@ class ConnectedProfileTests(TestCase):
         )
         self.assertTrue(opted_in.is_valid(), opted_in.errors)
         self.assertTrue(opted_in.cleaned_data["use_connected_facts"])
+
+    @patch("proposal_ai.profile_connections.requests.get")
+    @patch("proposal_ai.profile_connections.requests.post")
+    def test_popup_oauth_returns_safe_same_origin_completion(self, post, get):
+        post.return_value = Mock(json=Mock(return_value={"access_token": "only-in-memory"}))
+        get.side_effect = [
+            Mock(json=Mock(return_value={"id": 77, "login": "tester",
+                                        "name": "Tester", "bio": "Python"})),
+            Mock(json=Mock(return_value=[])),
+        ]
+        start = self.client.get(reverse("profile_connection_start", args=["github"])+"?popup=1")
+        state = parse_qs(urlsplit(start.url).query)["state"][0]
+        callback = self.client.get(reverse("profile_connection_callback", args=["github"]),
+                                   {"state":state, "code":"valid-test"})
+        self.assertEqual(callback.status_code, 200)
+        self.assertContains(callback, "proposalq:oauth-complete")
+        self.assertNotContains(callback, "only-in-memory")
+        source = ConnectedProfile.objects.get(user=self.user)
+        self.assertFalse(source.include_in_proposals)
+        self.assertEqual(source.selected_ids, [])
 
     def test_manual_profile_entry_is_available_alongside_connections(self):
         page = self.client.get(reverse("create_freelancer_profile"))

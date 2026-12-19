@@ -36,6 +36,20 @@ def ensure_enabled():
     if not getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False):
         raise Http404
 
+
+def profile_source_cards(user):
+    """One source chooser shared by onboarding and connection management."""
+    imported = {source.provider: source for source in ConnectedProfile.objects.filter(user=user)}
+    github_client, github_secret = credentials("github")
+    return [
+        {"provider": "github", "label": "GitHub", "source": imported.get("github"),
+         "configured": bool(github_client and github_secret)},
+        {"provider": "linkedin", "label": "LinkedIn", "source": imported.get("linkedin"),
+         "configured": False},  # Phase 2: not offered until validated.
+        {"provider": "upwork", "label": "Upwork", "source": imported.get("upwork"),
+         "configured": False},  # Phase 3: approval needed.
+    ]
+
 def credentials(provider):
     if provider not in PROVIDERS:
         raise Http404
@@ -103,15 +117,30 @@ def selected_profile_context(user):
 @require_http_methods(["GET", "HEAD"])
 def index(request):
     ensure_enabled()
-    sources = {x.provider: x for x in ConnectedProfile.objects.filter(user=request.user)}
-    cards = []
-    for provider, label in (("github", "GitHub"), ("linkedin", "LinkedIn"), ("upwork", "Upwork")):
-        cards.append({
-            "provider": provider, "label": label, "source": sources.get(provider),
-            "configured": bool(all(credentials(provider))) if provider in PROVIDERS else False,
-        })
-    return render(request, "profile_connections.html", {"cards": cards, "review": None,
-                                                      "has_imports": bool(sources)})
+    cards = profile_source_cards(request.user)
+    return render(request, "profile_connections.html", {
+        "cards": cards,
+        "review": None,
+        "has_imports": any(card["source"] for card in cards),
+    })
+
+
+@login_required
+@require_POST
+def toggle_source(request, provider):
+    """Disable a source without deleting its import, or enable already-reviewed facts."""
+    ensure_enabled()
+    if provider != "github":
+        raise Http404
+    source = get_object_or_404(ConnectedProfile, user=request.user, provider=provider)
+    enabled = request.POST.get("enabled") == "on"
+    if enabled and not source.selected_ids:
+        messages.info(request, "Review imported details before using GitHub in proposals.")
+        return redirect("profile_connection_review", provider=provider)
+    source.include_in_proposals = enabled
+    source.save(update_fields=["include_in_proposals"])
+    messages.success(request, "GitHub has been " + ("included." if enabled else "excluded from future proposals."))
+    return redirect("profile_connections")
 
 
 @login_required
@@ -181,7 +210,7 @@ def start(request, provider):
         messages.error(request, "This provider has not been configured for testing.")
         return redirect("profile_connections")
     state = secrets.token_urlsafe(32)
-    pending = {"provider": provider, "state": state}
+    pending = {"provider": provider, "state": state, "popup": request.GET.get("popup") == "1"}
     options = {
         "response_type": "code", "client_id": client_id,
         "redirect_uri": callback_url(request, provider), "state": state,
@@ -270,7 +299,14 @@ def callback(request, provider):
         messages.error(request, "The provider information could not be imported.")
         return redirect("profile_connections")
     # One-time import; access tokens are never saved to the database or session.
-    messages.success(request, "Connection imported. Choose what ProposalQ may use.")
+    messages.success(request, "GitHub information imported. Review and approve what to use."
+                     if provider == "github" else "Information imported. Review what to use.")
+    if state.get("popup") and provider == "github":
+        # Only a script-opened same-origin callback can close itself.
+        # A manual fallback link is shown if the opener is unavailable.
+        return render(request, "github_oauth_popup_complete.html", {
+            "next_url": reverse("profile_connections"),
+        })
     return redirect("profile_connection_review", provider=provider)
 
 @login_required
