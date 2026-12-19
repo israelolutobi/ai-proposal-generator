@@ -264,6 +264,7 @@ def create_freelancer_profile(request):
             "summary_nonce": ai_form_nonce(request, ai_control.Operation.PROFILE_SUMMARY),
             "next_page": next_page,
             "page_title": page_title,
+            "profile_connections_enabled": getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False),
             "page_description": page_description,
             "button_text": button_text,
         },

@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
-from .models import ConnectedProfile
+from .models import ConnectedProfile, FreelancerProfile
 
 PROVIDERS = {
     "github": {
@@ -151,7 +151,7 @@ def callback(request, provider):
         if provider == "github":
             info = api_get("https://api.github.com/user", token)
             repos = api_get("https://api.github.com/user/repos", token, params={
-                "type": "owner", "visibility": "public", "per_page": 20, "sort": "pushed",
+                "affiliation": "owner", "visibility": "public", "per_page": 20, "sort": "pushed",
             })
             if not isinstance(repos, list):
                 raise ValueError("Unexpected repository response")
@@ -194,6 +194,13 @@ def review(request, provider):
         source.selected_ids = selected
         source.include_in_proposals = bool(selected and request.POST.get("allow_proposals") == "on")
         source.save(update_fields=["selected_ids", "include_in_proposals"])
+        if source.include_in_proposals:
+            # Allow a connected user to start without completing a lengthy profile.
+            # The neutral title is a placeholder, not a claim of technical skill.
+            FreelancerProfile.objects.get_or_create(
+                user=request.user,
+                defaults={"professional_title": "Freelancer", "profile_summary": ""},
+            )
         messages.success(request, "Your profile selections have been saved.")
         return redirect("profile_connections")
     return render(request, "profile_connections.html", {

@@ -34,3 +34,6 @@ Local test command:
   python manage.py test proposal_ai.tests.test_profile_connections
 
 Tests mock provider calls and must not contact third-party services.
+
+A user who reviews and enables connected facts can proceed with a neutral
+minimal freelancer profile instead of completing the manual experience fields.

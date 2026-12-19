@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from proposal_ai.models import ConnectedProfile
+from proposal_ai.models import ConnectedProfile, FreelancerProfile
 from proposal_ai.profile_connections import selected_profile_context
 
 @override_settings(PROFILE_CONNECTIONS_ENABLED=True,
@@ -57,6 +57,7 @@ class ConnectedProfileTests(TestCase):
         profile.refresh_from_db()
         self.assertTrue(profile.include_in_proposals)
         self.assertIn("Django APIs", selected_profile_context(self.user))
+        self.assertTrue(FreelancerProfile.objects.filter(user=self.user).exists())
         self.assertNotIn("someone/open", selected_profile_context(self.user))
 
     def test_cross_user_read_denied_and_disconnect_post_only(self):
