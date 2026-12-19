@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from proposal_ai.models import ConnectedProfile, FreelancerProfile, JobPost
+from proposal_ai.models import ConnectedProfile, FreelancerProfile, JobPost, WorkExperience
 from proposal_ai.forms import ProposalGenerationForm
 from proposal_ai.profile_connections import pkce_challenge, selected_profile_context
 
