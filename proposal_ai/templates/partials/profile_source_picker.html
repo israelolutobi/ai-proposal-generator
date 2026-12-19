@@ -99,7 +99,8 @@
       if (checks > 360) window.clearInterval(timer);
     }, 1000);
   }
-  document.querySelectorAll("[data-pq-source-picker]").forEach(function (picker) {
+  function installSourcePicker() {
+    document.querySelectorAll("[data-pq-source-picker]").forEach(function (picker) {
     var manual = picker.querySelector('[data-pq-source="manual"]');
     var form = document.getElementById("pq-profile-form");
     if (manual && form) {
@@ -119,12 +120,27 @@
         launchGitHub(link.href);
       });
     });
-  });
+    });
+  }
+  // The source picker is included above the manual form in the HTML.
+  // Defer binding until that form exists.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installSourcePicker);
+  } else {
+    installSourcePicker();
+  }
+  function acceptEvent(data) {
+    if (!data || data.type !== "proposalq:oauth-complete" ||
+        data.provider !== "github") return;
+    window.location.reload();
+  }
+  try {
+    var channel = new BroadcastChannel("proposalq-profile-connect");
+    channel.onmessage = function (event) { acceptEvent(event.data); };
+  } catch (_) {}
   window.addEventListener("message", function (event) {
     if (event.origin !== window.location.origin) return;
-    if (!event.data || event.data.type !== "proposalq:oauth-complete" ||
-        event.data.provider !== "github") return;
-    window.location.reload();
+    acceptEvent(event.data);
   });
 })();
 </script>

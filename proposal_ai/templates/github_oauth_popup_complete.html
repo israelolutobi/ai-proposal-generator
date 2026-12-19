@@ -11,11 +11,17 @@ h1{margin-top:0;font-size:25px}</style></head><body>
 (function () {
   var message = {type: "proposalq:oauth-complete", provider: "github"};
   try {
+    var channel = new BroadcastChannel("proposalq-profile-connect");
+    channel.postMessage(message);
+    channel.close();
+  } catch (_) {}
+  try {
     if (window.opener && !window.opener.closed) {
       window.opener.postMessage(message, window.location.origin);
       window.close();
     }
   } catch (_) {}
+  // Browsers which sever window.opener still have a fallback link.
 })();
 </script>
 </body></html>
