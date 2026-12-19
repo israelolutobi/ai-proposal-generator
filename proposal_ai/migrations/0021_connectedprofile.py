@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="ConnectedProfile",
             fields=[
-                ("id", models.BigAutoField(primary_key=True, serialize=False)),
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("provider", models.CharField(max_length=20, choices=[
                     ("github", "GitHub"), ("linkedin", "LinkedIn"), ("upwork", "Upwork")])),
                 ("provider_user_id", models.CharField(max_length=255)),
