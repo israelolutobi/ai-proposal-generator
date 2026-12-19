@@ -315,9 +315,18 @@ def callback(request, provider):
                 if existing and existing.provider_user_id == user_id[:255]
                 else set()
             )
-            available = {fact["id"] for fact in facts if isinstance(fact, dict)}
-            selected_ids = [fact["id"] for fact in facts if fact.get("id") in old_ids
-                            and fact.get("id") in available]
+            # If a previously approved biography/repository description changed,
+            # it becomes unapproved until the user reviews it again.
+            previous_text = {
+                fact["id"]: fact.get("text")
+                for fact in (existing.facts if existing and existing.provider_user_id == user_id[:255] else [])
+                if isinstance(fact, dict) and "id" in fact
+            }
+            selected_ids = [
+                fact["id"] for fact in facts
+                if isinstance(fact, dict) and fact.get("id") in old_ids
+                and previous_text.get(fact["id"]) == fact.get("text")
+            ]
             enabled = bool(selected_ids and existing and existing.include_in_proposals
                            and existing.provider_user_id == user_id[:255])
             ConnectedProfile.objects.update_or_create(

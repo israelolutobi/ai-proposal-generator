@@ -212,7 +212,7 @@ class ConnectedProfileTests(TestCase):
         profile = ConnectedProfile.objects.create(
             user=self.user, provider="github", provider_user_id="42",
             display_name="Owner",
-            facts=[{"id": "bio", "text": "Old biography"}],
+            facts=[{"id": "bio", "text": "GitHub self-described biography: Updated biography"}],
             selected_ids=["bio"], include_in_proposals=True,
         )
         post.return_value = Mock(json=Mock(return_value={"access_token": "temporary"}))
@@ -234,6 +234,20 @@ class ConnectedProfileTests(TestCase):
         self.assertEqual(profile.selected_ids, ["bio"])
         self.assertTrue(profile.include_in_proposals)
         self.assertNotIn("New project", selected_profile_context(self.user))
+        # A change in the imported biography must revoke that individual
+        # selection instead of silently approving modified third-party text.
+        get.side_effect = [
+            Mock(json=Mock(return_value={"id": 42, "login": "owner",
+                                         "name": "Owner", "bio": "Changed again"})),
+            Mock(json=Mock(return_value=[])),
+        ]
+        start = self.client.get(reverse("profile_connection_start", args=["github"]))
+        state = parse_qs(urlsplit(start.url).query)["state"][0]
+        self.client.get(reverse("profile_connection_callback", args=["github"]),
+                        {"state": state, "code": "token-b"})
+        profile.refresh_from_db()
+        self.assertEqual(profile.selected_ids, [])
+        self.assertFalse(profile.include_in_proposals)
         get.side_effect = api_response(999)
         start = self.client.get(reverse("profile_connection_start", args=["github"]))
         state = parse_qs(urlsplit(start.url).query)["state"][0]
