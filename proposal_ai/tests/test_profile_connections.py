@@ -20,6 +20,20 @@ class ConnectedProfileTests(TestCase):
         self.assertContains(res, "awaiting Upwork approval")
         self.assertEqual(selected_profile_context(self.user), "")
 
+    def test_connection_link_returns_to_connections_after_login(self):
+        self.client.logout()
+        self.assertEqual(
+            self.client.get(reverse("profile_connections")).status_code, 302,
+        )
+        login_url = reverse("login") + "?next=" + reverse("profile_connections")
+        page = self.client.get(login_url)
+        self.assertContains(page, 'name="next"')
+        result = self.client.post(reverse("login"), {
+            "username": "tester", "password": "test-pass",
+            "next": reverse("profile_connections"),
+        })
+        self.assertRedirects(result, reverse("profile_connections"))
+
     def test_invalid_oauth_state_cannot_import(self):
         response = self.client.get(reverse("profile_connection_callback", args=["github"]),
                                    {"code": "bogus", "state": "bad"})

@@ -23,7 +23,7 @@ PROVIDERS = {
     "linkedin": {
         "authorize": "https://www.linkedin.com/oauth/v2/authorization",
         "token": "https://www.linkedin.com/oauth/v2/accessToken",
-        "scope": "openid profile email",
+        "scope": "openid profile",
         "client_id": "LINKEDIN_CLIENT_ID",
         "secret": "LINKEDIN_CLIENT_SECRET",
     },

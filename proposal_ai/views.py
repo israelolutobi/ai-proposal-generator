@@ -9,6 +9,7 @@ from django.core.validators import URLValidator
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -125,12 +126,22 @@ def register_user(request):
 @sensitive_post_parameters("password")
 @require_http_methods(["GET", "HEAD", "POST"])
 def login_user(request):
+    # Only the known internal connections destination is supported here;
+    # never redirect to an arbitrary URL supplied as a "next" parameter.
+    requested_next = request.POST.get("next") or request.GET.get("next")
+    connections_next = bool(
+        getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False)
+        and requested_next == reverse("profile_connections")
+    )
     form = LoginForm(request, data=request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         login(request, form.get_user())
-        return redirect("dashboard")
+        return redirect("profile_connections" if connections_next else "dashboard")
 
-    return render(request, "login.html", {"form": form})
+    return render(request, "login.html", {
+        "form": form,
+        "next_profile_connections": connections_next,
+    })
 
 
 def logout_user(request):
