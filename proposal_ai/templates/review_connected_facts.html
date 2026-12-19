@@ -1,53 +1,32 @@
 {% load static %}
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Review combined professional information - ProposalQ</title>
-<link rel="stylesheet" href="{% static 'css/style.css' %}">
-<link rel="stylesheet" href="{% static 'css/navigation.css' %}">
-<style>
-body{margin:0;background:#0b1120;color:#fff;font-family:Arial,sans-serif}
-.pq-review{max-width:950px;margin:32px auto;padding:0 18px 48px}
-.pq-review-card{background:#111c30;border:1px solid #334155;border-radius:14px;padding:22px;margin:18px 0;min-width:0}
-.pq-review-card p,.pq-review-help{color:#cbd5e1;line-height:1.6}
-.pq-review-option{display:flex;align-items:flex-start;gap:12px;background:#17243b;padding:12px;border-radius:9px;margin:10px 0;overflow-wrap:anywhere;line-height:1.5}
-.pq-review-option input{margin-top:4px;width:18px;height:18px;flex-shrink:0}
-.pq-review-btn{background:#2563eb;color:#fff;border:0;border-radius:9px;padding:13px 18px;font-weight:bold;font-size:15px;cursor:pointer}
-.pq-review-btn:focus-visible,input:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
-.pq-review-preview{white-space:pre-wrap;overflow-wrap:anywhere;color:#cbd5e1;padding:15px;background:#0b1120;border-radius:9px;font-family:inherit;line-height:1.6}
-</style></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Review combined information | ProposalQ</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}"><link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}"></head><body>
 {% include "partials/navbar.html" %}
-<main class="pq-review">
-<p><a href="{% url 'profile_connections' %}" style="color:#93c5fd">&larr; Back to connections</a></p>
+<main class="pc-page"><a class="pc-back" href="{% url 'profile_connections' %}">&larr; Back to connections</a>
+<section class="pc-intro"><p class="pc-kicker">Your approved information</p>
 <h1>Review your combined professional information</h1>
-<p class="pq-review-help">ProposalQ can consider information from more than one account, but only after you select the facts and enable that source. This is an editable profile preview, not independent proof of experience. Keep your manual profile and work history alongside it if you wish.</p>
-{% for message in messages %}<div class="pq-review-card" role="status">{{ message }}</div>{% endfor %}
+<p>Combine approved external information with your manual professional profile and work history. Select individual facts and enable each source to use them.</p></section>
+{% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
 {% if sources %}
 <form method="post">{% csrf_token %}
 {% for source in sources %}
-<section class="pq-review-card" aria-labelledby="source-{{ source.provider }}">
-<h2 id="source-{{ source.provider }}">{{ source.get_provider_display }} <span style="font-size:14px;color:#94a3b8;font-weight:normal">({{ source.display_name }})</span></h2>
-<p>Imported details (one-time snapshot, not live synchronisation):</p>
+<section class="pc-panel"><h2>{{ source.get_provider_display }} — {{ source.display_name }}</h2>
+<p>Imported details (one-time snapshot):</p>
 {% for fact in source.facts %}
-<label class="pq-review-option">
-<input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
-<span>{{ fact.text }}</span>
-</label>
-{% empty %}<p>This provider did not return any usable details.</p>{% endfor %}
-<label class="pq-review-option">
-<input type="checkbox" name="enable_{{ source.provider }}" {% if source.include_in_proposals %}checked{% endif %}>
-<span><strong>Allow ProposalQ to consider the selected {{ source.get_provider_display }} facts in proposals.</strong> You can exclude all imported facts from any individual proposal later.</span>
-</label>
-</section>
-{% endfor %}
-<button type="submit" class="pq-review-btn">Save combined profile selections</button>
-</form>
-{% if active_context %}
-<details style="margin-top:24px">
-<summary style="cursor:pointer;color:#93c5fd">View the currently approved information sent to the generator</summary>
-<pre class="pq-review-preview">{{ active_context }}</pre>
-</details>
-{% endif %}
+<label class="pc-fact"><input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}><span>{{ fact.text }}</span></label>
+{% empty %}<p>No usable information was imported.</p>{% endfor %}
+<label class="pc-fact"><input type="checkbox" name="enable_{{ source.provider }}" {% if source.include_in_proposals %}checked{% endif %}>
+<span>Allow ProposalQ to consider selected {{ source.get_provider_display }} facts in future proposals; this can be disabled for each job.</span></label>
+</section>{% endfor %}
+<div class="pc-actions"><button class="pc-btn" type="submit">Save combined selections</button>
+<a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">Edit my profile</a>
+<a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add experience</a></div></form>
+{% if active_context %}<details class="pc-disclosure"><summary>Preview approved data sent to the generator</summary>
+<pre class="pc-code">{{ active_context }}</pre></details>{% endif %}
 {% else %}
-<p>No connected accounts yet. You can keep using manual input or <a href="{% url 'profile_connections' %}" style="color:#93c5fd">connect one of the supported services</a>.</p>
+<section class="pc-panel"><p>No external accounts imported yet.</p>
+<a class="pc-btn" href="{% url 'profile_connections' %}">Back to connections</a></section>
 {% endif %}
 </main></body></html>

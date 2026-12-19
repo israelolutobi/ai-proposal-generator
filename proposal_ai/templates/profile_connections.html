@@ -1,59 +1,64 @@
 {% load static %}
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Professional connections - ProposalQ</title>
-<link rel="stylesheet" href="{% static 'css/style.css' %}">
-<link rel="stylesheet" href="{% static 'css/navigation.css' %}">
-<style>
-body{margin:0;background:#0b1120;color:white;font-family:Arial,sans-serif}
-.pc-container{max-width:920px;padding:20px;margin:24px auto 50px}
-.pc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:24px 0}
-.pc-card{background:#111c30;border:1px solid #334155;border-radius:14px;padding:18px;min-width:0}
-.pc-card p,.pc-muted{color:#cbd5e1;line-height:1.6}
-.pc-button{display:inline-block;border:0;border-radius:8px;background:#2563eb;color:white;padding:11px 14px;text-decoration:none;font-weight:bold;cursor:pointer}
-.pc-button:focus-visible,input:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
-.pc-fact{display:flex;gap:12px;align-items:flex-start;background:#17243b;border-radius:9px;padding:13px;margin:10px 0;line-height:1.5}
-.pc-fact input{margin-top:5px;width:18px;height:18px;flex-shrink:0}
-.pc-message{padding:12px;background:#263653;border-radius:8px;margin-bottom:8px}
-.pc-delete{color:#fca5a5;border:1px solid #fca5a5;background:transparent;border-radius:8px;padding:10px;cursor:pointer}
-</style></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Professional connections | ProposalQ</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}"><link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}"></head><body>
 {% include "partials/navbar.html" %}
-<main class="pc-container">
-<p><a href="{% url 'dashboard' %}" style="color:#93c5fd;">&larr; Return to generator</a></p>
-{% for message in messages %}<div class="pc-message" role="status">{{ message }}</div>{% endfor %}
+<main class="pc-page">
+<a class="pc-back" href="{% if review %}{% url 'profile_connections' %}{% else %}{% url 'dashboard' %}{% endif %}">&larr; {% if review %}Back to connections{% else %}Return to dashboard{% endif %}</a>
+{% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
 {% if review %}
+<section class="pc-intro"><p class="pc-kicker">Your information, your choice</p>
 <h1>Review imported {{ review.get_provider_display }} information</h1>
-<p class="pc-muted">Select only facts you want ProposalQ to consider. They are not independently verified claims of skills or authorship. Nothing is included until you explicitly enable it.</p>
-<form method="post">{% csrf_token %}
-{% for fact in review.facts %}
-<label class="pc-fact"><input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids %}checked{% endif %}><span>{{ fact.text }}</span></label>
+<p>Select the facts you want ProposalQ to consider. Public GitHub repositories do not independently prove individual authorship. Your selections remain optional.</p></section>
+<section class="pc-panel"><form method="post">{% csrf_token %}
+{% for fact in review.facts %}<label class="pc-fact"><input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids %}checked{% endif %}><span>{{ fact.text }}</span></label>
 {% empty %}<p>No usable information was returned.</p>{% endfor %}
-<label class="pc-fact"><input type="checkbox" name="allow_proposals" {% if review.include_in_proposals %}checked{% endif %}><span>Allow ProposalQ to consider the selected information when generating proposals.</span></label>
-<button class="pc-button" type="submit">Save reviewed information</button>
-</form>
+<label class="pc-fact"><input type="checkbox" name="allow_proposals" {% if review.include_in_proposals %}checked{% endif %}>
+<span>Allow ProposalQ to consider the selected information for future proposals. I can disable this for individual jobs.</span></label>
+<div class="pc-actions"><button class="pc-btn" type="submit">Save reviewed facts</button>
+<a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">Back to connections</a></div></form></section>
 {% else %}
-<h1>Connect professional accounts (optional)</h1>
-<p class="pc-muted">Less typing, more useful background. Choose GitHub or LinkedIn, review imported details and decide what belongs in proposals. You can always enter your experience manually instead.</p>
-{% if has_imports %}
-<p><a class="pc-button" href="{% url 'profile_connections_review_all' %}">Combine and review imported information from every account</a></p>
-{% endif %}
+<section class="pc-intro"><p class="pc-kicker">Experimental feature • GitHub first</p>
+<h1>Connect professional information</h1>
+<p>Use imported GitHub details, enter professional information manually, <strong>or use both together</strong>. ProposalQ never asks for your GitHub password. LinkedIn and Upwork will be implemented separately after permissions and testing.</p>
+{% if has_imports %}<div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connections_review_all' %}">Review combined information</a></div>{% endif %}
+</section>
 <div class="pc-grid">
 {% for card in cards %}
-<section class="pc-card"><h2>{{ card.label }}</h2>
-{% if card.provider == "github" %}<p>Bring in public GitHub repositories and basic profile details. No private repositories requested.</p>
-{% elif card.provider == "linkedin" %}<p>Bring in basic LinkedIn sign-in identity information. Full employment history is not available through ordinary sign-in.</p>
-{% else %}<p>Upwork profile import is awaiting approved commercial API access. No scraping or password collection.</p>{% endif %}
+<section class="pc-card {% if card.provider == 'github' %}pc-card--primary{% endif %}">
+{% if card.provider == 'github' %}
+<span class="pc-badge pc-badge--ready">PHASE 1 • GITHUB</span><h2>GitHub</h2>
+<p>Import public biography and repositories; review and approve each detail. We do not request private repositories.</p>
 {% if card.source %}
-<p>Connected: <strong>{{ card.source.display_name }}</strong>. Use in proposals: {% if card.source.include_in_proposals %}enabled{% else %}off{% endif %}.</p>
-<a class="pc-button" href="{% url 'profile_connection_review' card.provider %}">Review selection</a>
-<form method="post" action="{% url 'profile_connection_disconnect' card.provider %}" style="margin-top:12px">{% csrf_token %}
-<button type="submit" class="pc-delete">Delete imported information</button></form>
-{% elif card.provider == "upwork" %}<p class="pc-muted">Not connected: awaiting Upwork approval.</p>
-{% elif card.configured %}<a class="pc-button" href="{% url 'profile_connection_start' card.provider %}">Connect {{ card.label }}</a>
-{% else %}<p class="pc-muted">Developer credentials not configured yet.</p>{% endif %}
+<p>Imported as <strong>{{ card.source.display_name }}</strong>. Use in proposals: {% if card.source.include_in_proposals %}enabled{% else %}off{% endif %}.</p>
+<div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Review imported facts</a>
+{% if card.configured %}<a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_start' 'github' %}">Reconnect / refresh</a>{% endif %}
+<form method="post" action="{% url 'profile_connection_disconnect' 'github' %}">{% csrf_token %}
+<button class="pc-btn pc-btn--danger" type="submit">Delete imported information</button></form></div>
+{% elif card.configured %}<div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connection_start' 'github' %}">Connect GitHub</a></div>
+{% else %}<p>GitHub developer credentials have not yet been configured in this testing environment.</p>
+<div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connection_github_setup' %}">Set up GitHub connection</a></div>{% endif %}
+{% elif card.provider == 'linkedin' %}
+<span class="pc-badge">NEXT PHASE</span><h2>LinkedIn</h2>
+<p>Basic OpenID Connect identity may be imported once developer access is configured. Standard sign-in does not provide a full CV.</p>
+{% if card.source %}<div class="pc-actions"><a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_review' 'linkedin' %}">Review existing import</a></div>{% else %}
+<details class="pc-disclosure"><summary>What happens next?</summary>
+<p>We'll enable and test LinkedIn separately after GitHub. We will request only authorised data.</p></details>{% endif %}
+{% else %}
+<span class="pc-badge">AWAITING APPROVAL</span><h2>Upwork</h2>
+<p>Upwork integration is awaiting Upwork approval. No authorised commercial account import is available yet.</p>
+<details class="pc-disclosure"><summary>Why isn't this connected?</summary>
+<p>Commercial API access and the relevant permissions must be approved first. ProposalQ will not scrape profiles or collect Upwork passwords.</p></details>
+{% endif %}</section>{% endfor %}
+</div>
+<section class="pc-panel"><h2>Keep your own professional profile and experience</h2>
+<p>You can use <strong>both</strong> imported information and details you add yourself. Imported facts never replace your manual profile; you decide what goes into each proposal.</p>
+<div class="pc-actions">
+<a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">Add or edit my profile</a>
+<a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add my work experience</a>
+<a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Back to generator</a></div>
+<p style="margin-top:18px;font-size:14px">Imports are one-time snapshots. GitHub access tokens are discarded. Deleting an import removes its stored snapshot but not previously generated proposal text.</p>
 </section>
-{% endfor %}</div>
-<p class="pc-muted">Connection means one-time data import, not sign-in to ProposalQ. Access tokens are discarded immediately. Reconnect to refresh imported data.</p>
-<p><a href="{% url 'create_freelancer_profile' %}" style="color:#93c5fd;">Continue using manual profile entry</a></p>
 {% endif %}
 </main></body></html>
