@@ -123,6 +123,13 @@
     <!-- PENDING OUTCOME UPDATES -->
     <!-- ========================================================= -->
 
+    {% if profile_connections_enabled %}
+    <section aria-label="Optional professional profiles" style="padding:20px;background:#111c30;border:1px solid #334155;border-radius:12px;margin-bottom:26px">
+        <h2 style="margin-top:0">Professional connections (optional)</h2>
+        <p style="color:#cbd5e1">Use GitHub or LinkedIn information you approve to personalise proposals. Upwork requires platform approval. Manual entry always remains available.</p>
+        <a href="{% url 'profile_connections' %}" style="display:inline-block;padding:12px 17px;background:#2563eb;color:white;text-decoration:none;border-radius:8px;font-weight:bold">Manage connections and review information</a>
+    </section>
+    {% endif %}
     {% if subscription_usage %}
     <div style="padding:16px 20px; border:1px solid #334155; border-radius:10px; margin-bottom:24px; background:#111c30;">
         <strong>{{ subscription_usage.plan }} plan</strong> · {{ subscription_usage.used }} / {{ subscription_usage.limit }} proposals this month

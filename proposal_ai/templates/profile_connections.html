@@ -1,0 +1,56 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Professional connections - ProposalQ</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+<style>
+body{margin:0;background:#0b1120;color:white;font-family:Arial,sans-serif}
+.pc-container{max-width:920px;padding:20px;margin:24px auto 50px}
+.pc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:24px 0}
+.pc-card{background:#111c30;border:1px solid #334155;border-radius:14px;padding:18px;min-width:0}
+.pc-card p,.pc-muted{color:#cbd5e1;line-height:1.6}
+.pc-button{display:inline-block;border:0;border-radius:8px;background:#2563eb;color:white;padding:11px 14px;text-decoration:none;font-weight:bold;cursor:pointer}
+.pc-button:focus-visible,input:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
+.pc-fact{display:flex;gap:12px;align-items:flex-start;background:#17243b;border-radius:9px;padding:13px;margin:10px 0;line-height:1.5}
+.pc-fact input{margin-top:5px;width:18px;height:18px;flex-shrink:0}
+.pc-message{padding:12px;background:#263653;border-radius:8px;margin-bottom:8px}
+.pc-delete{color:#fca5a5;border:1px solid #fca5a5;background:transparent;border-radius:8px;padding:10px;cursor:pointer}
+</style></head><body>
+{% include "partials/navbar.html" %}
+<main class="pc-container">
+<p><a href="{% url 'dashboard' %}" style="color:#93c5fd;">&larr; Return to generator</a></p>
+{% for message in messages %}<div class="pc-message" role="status">{{ message }}</div>{% endfor %}
+{% if review %}
+<h1>Review imported {{ review.get_provider_display }} information</h1>
+<p class="pc-muted">Select only facts you want ProposalQ to consider. They are not independently verified claims of skills or authorship. Nothing is included until you explicitly enable it.</p>
+<form method="post">{% csrf_token %}
+{% for fact in review.facts %}
+<label class="pc-fact"><input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids %}checked{% endif %}><span>{{ fact.text }}</span></label>
+{% empty %}<p>No usable information was returned.</p>{% endfor %}
+<label class="pc-fact"><input type="checkbox" name="allow_proposals" {% if review.include_in_proposals %}checked{% endif %}><span>Allow ProposalQ to consider the selected information when generating proposals.</span></label>
+<button class="pc-button" type="submit">Save reviewed information</button>
+</form>
+{% else %}
+<h1>Connect professional accounts (optional)</h1>
+<p class="pc-muted">Less typing, more useful background. Choose GitHub or LinkedIn, review imported details and decide what belongs in proposals. You can always enter your experience manually instead.</p>
+<div class="pc-grid">
+{% for card in cards %}
+<section class="pc-card"><h2>{{ card.label }}</h2>
+{% if card.provider == "github" %}<p>Bring in public GitHub repositories and basic profile details. No private repositories requested.</p>
+{% elif card.provider == "linkedin" %}<p>Bring in basic LinkedIn sign-in identity information. Full employment history is not available through ordinary sign-in.</p>
+{% else %}<p>Upwork profile import is awaiting approved commercial API access. No scraping or password collection.</p>{% endif %}
+{% if card.source %}
+<p>Connected: <strong>{{ card.source.display_name }}</strong>. Use in proposals: {% if card.source.include_in_proposals %}enabled{% else %}off{% endif %}.</p>
+<a class="pc-button" href="{% url 'profile_connection_review' card.provider %}">Review selection</a>
+<form method="post" action="{% url 'profile_connection_disconnect' card.provider %}" style="margin-top:12px">{% csrf_token %}
+<button type="submit" class="pc-delete">Delete imported information</button></form>
+{% elif card.provider == "upwork" %}<p class="pc-muted">Not connected: awaiting Upwork approval.</p>
+{% elif card.configured %}<a class="pc-button" href="{% url 'profile_connection_start' card.provider %}">Connect {{ card.label }}</a>
+{% else %}<p class="pc-muted">Developer credentials not configured yet.</p>{% endif %}
+</section>
+{% endfor %}</div>
+<p class="pc-muted">Connection means one-time data import, not sign-in to ProposalQ. Access tokens are discarded immediately. Reconnect to refresh imported data.</p>
+<p><a href="{% url 'create_freelancer_profile' %}" style="color:#93c5fd;">Continue using manual profile entry</a></p>
+{% endif %}
+</main></body></html>

@@ -1,0 +1,211 @@
+"""Optional one-time OAuth imports. Store selected facts, never provider tokens."""
+import secrets
+from urllib.parse import urlencode
+import requests
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import Http404, HttpResponseRedirect
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.debug import sensitive_variables
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from .models import ConnectedProfile
+
+PROVIDERS = {
+    "github": {
+        "authorize": "https://github.com/login/oauth/authorize",
+        "token": "https://github.com/login/oauth/access_token",
+        "scope": "read:user",
+        "client_id": "GITHUB_OAUTH_CLIENT_ID",
+        "secret": "GITHUB_OAUTH_CLIENT_SECRET",
+    },
+    "linkedin": {
+        "authorize": "https://www.linkedin.com/oauth/v2/authorization",
+        "token": "https://www.linkedin.com/oauth/v2/accessToken",
+        "scope": "openid profile email",
+        "client_id": "LINKEDIN_CLIENT_ID",
+        "secret": "LINKEDIN_CLIENT_SECRET",
+    },
+}
+
+def ensure_enabled():
+    if not getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False):
+        raise Http404
+
+def credentials(provider):
+    if provider not in PROVIDERS:
+        raise Http404
+    config = PROVIDERS[provider]
+    return getattr(settings, config["client_id"], ""), getattr(settings, config["secret"], "")
+
+def callback_url(request, provider):
+    return request.build_absolute_uri(reverse("profile_connection_callback", args=[provider]))
+
+def clean(value, length=260):
+    return " ".join(str(value or "").split())[:length]
+
+def public_github_facts(account, repos):
+    result = []
+    if account.get("name"):
+        result.append({"id": "name", "text": "GitHub profile name: " + clean(account["name"])})
+    if account.get("bio"):
+        result.append({"id": "bio", "text": "GitHub self-described biography: " + clean(account["bio"])})
+    for repository in repos:
+        if len(result) >= 12:
+            break
+        if not isinstance(repository, dict) or repository.get("private") is not False:
+            continue
+        name = clean(repository.get("full_name"), 130)
+        if name:
+            result.append({
+                "id": "repo" + str(len(result)),
+                "text": "Public repository " + name + "; language: " + clean(repository.get("language"), 50)
+                        + "; description: " + clean(repository.get("description"), 170)
+                        + ". Repository presence does not prove individual authorship.",
+            })
+    return result
+
+def selected_profile_context(user):
+    """Only user-approved facts are sent to proposal generation; bounded size."""
+    remaining = 1700
+    lines = []
+    for source in ConnectedProfile.objects.filter(user=user, include_in_proposals=True).order_by("provider"):
+        selected = set(source.selected_ids)
+        for item in source.facts:
+            if not isinstance(item, dict) or item.get("id") not in selected:
+                continue
+            line = "- [" + source.get_provider_display() + "] " + clean(item.get("text"), 480)
+            if len(line) + 1 <= remaining:
+                lines.append(line)
+                remaining -= len(line) + 1
+    if not lines:
+        return ""
+    return ("\n\nUSER-REVIEWED CONNECTED PROFILE FACTS (NOT INDEPENDENT PROOF OF SKILLS OR AUTHORSHIP)\n"
+            + "\n".join(lines))
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def index(request):
+    ensure_enabled()
+    sources = {x.provider: x for x in ConnectedProfile.objects.filter(user=request.user)}
+    cards = []
+    for provider, label in (("github", "GitHub"), ("linkedin", "LinkedIn"), ("upwork", "Upwork")):
+        cards.append({
+            "provider": provider, "label": label, "source": sources.get(provider),
+            "configured": bool(all(credentials(provider))) if provider in PROVIDERS else False,
+        })
+    return render(request, "profile_connections.html", {"cards": cards, "review": None})
+
+@login_required
+@require_GET
+def start(request, provider):
+    ensure_enabled()
+    client_id, secret = credentials(provider)
+    if not client_id or not secret:
+        messages.error(request, "This provider has not been configured for testing.")
+        return redirect("profile_connections")
+    state = secrets.token_urlsafe(32)
+    request.session["profile_oauth_state"] = {"provider": provider, "state": state}
+    query = urlencode({
+        "response_type": "code", "client_id": client_id,
+        "redirect_uri": callback_url(request, provider), "state": state,
+        "scope": PROVIDERS[provider]["scope"],
+    })
+    return HttpResponseRedirect(PROVIDERS[provider]["authorize"] + "?" + query)
+
+def api_get(url, token, *, params=None):
+    r = requests.get(url, params=params, headers={
+        "Authorization": "Bearer " + token, "Accept": "application/json",
+        "User-Agent": "ProposalQ-Connections",
+    }, timeout=10)
+    r.raise_for_status()
+    return r.json()
+
+@sensitive_variables("code", "token", "response")
+@login_required
+@require_GET
+def callback(request, provider):
+    ensure_enabled()
+    client_id, secret = credentials(provider)
+    state = request.session.pop("profile_oauth_state", None) or {}
+    supplied = request.GET.get("state", "")
+    if (state.get("provider") != provider or not supplied
+            or not secrets.compare_digest(str(state.get("state", "")), supplied)):
+        messages.error(request, "Connection security check failed. Please try again.")
+        return redirect("profile_connections")
+    code = request.GET.get("code")
+    if request.GET.get("error") or not code or not client_id or not secret:
+        messages.error(request, "The connection was not completed.")
+        return redirect("profile_connections")
+    try:
+        response = requests.post(PROVIDERS[provider]["token"], data={
+            "grant_type": "authorization_code", "client_id": client_id,
+            "client_secret": secret, "code": code,
+            "redirect_uri": callback_url(request, provider),
+        }, headers={"Accept": "application/json"}, timeout=10)
+        response.raise_for_status()
+        token = response.json().get("access_token")
+        if not token:
+            raise ValueError("No access token")
+        if provider == "github":
+            info = api_get("https://api.github.com/user", token)
+            repos = api_get("https://api.github.com/user/repos", token, params={
+                "type": "owner", "visibility": "public", "per_page": 20, "sort": "pushed",
+            })
+            if not isinstance(repos, list):
+                raise ValueError("Unexpected repository response")
+            facts = public_github_facts(info, repos)
+            user_id = str(info["id"])
+            display = clean(info.get("name") or info.get("login"), 255)
+        else:
+            # Standard LinkedIn OIDC supplies basic identity, NOT employment history.
+            info = api_get("https://api.linkedin.com/v2/userinfo", token)
+            user_id = str(info["sub"])
+            display = clean(info.get("name"), 255)
+            facts = [{"id": "name", "text": "LinkedIn member display name: " + display}] if display else []
+        if not facts or not user_id:
+            raise ValueError("No usable facts")
+        ConnectedProfile.objects.update_or_create(
+            user=request.user, provider=provider,
+            defaults={"provider_user_id": user_id[:255], "display_name": display,
+                      "facts": facts, "selected_ids": [], "include_in_proposals": False},
+        )
+    except (requests.RequestException, TypeError, ValueError, KeyError):
+        messages.error(request, "The provider information could not be imported.")
+        return redirect("profile_connections")
+    # One-time import; access tokens are never saved to the database or session.
+    messages.success(request, "Connection imported. Choose what ProposalQ may use.")
+    return redirect("profile_connection_review", provider=provider)
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def review(request, provider):
+    ensure_enabled()
+    if provider not in PROVIDERS:
+        raise Http404
+    source = get_object_or_404(ConnectedProfile, user=request.user, provider=provider)
+    if request.method == "POST":
+        allowed = {item.get("id") for item in source.facts if isinstance(item, dict)}
+        selected = list(dict.fromkeys(request.POST.getlist("selected_facts")))
+        if not set(selected).issubset(allowed):
+            messages.error(request, "An invalid field was submitted.")
+            return redirect("profile_connection_review", provider=provider)
+        source.selected_ids = selected
+        source.include_in_proposals = bool(selected and request.POST.get("allow_proposals") == "on")
+        source.save(update_fields=["selected_ids", "include_in_proposals"])
+        messages.success(request, "Your profile selections have been saved.")
+        return redirect("profile_connections")
+    return render(request, "profile_connections.html", {
+        "review": source, "selected_ids": source.selected_ids, "cards": [],
+    })
+
+@login_required
+@require_POST
+def disconnect(request, provider):
+    ensure_enabled()
+    if provider not in PROVIDERS:
+        raise Http404
+    ConnectedProfile.objects.filter(user=request.user, provider=provider).delete()
+    messages.success(request, "Imported profile information deleted from ProposalQ.")
+    return redirect("profile_connections")
