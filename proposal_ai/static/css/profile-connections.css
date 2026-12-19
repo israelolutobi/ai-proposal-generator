@@ -30,3 +30,22 @@
 .pc-msg{border:1px solid #375b82;background:#163654;border-radius:9px;padding:13px;margin-bottom:12px}
 .pc-kicker{font-size:13px;color:#93c5fd!important;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
 @media(max-width:600px){.pc-page{width:calc(100% - 32px);margin:24px auto 50px}.pc-intro,.pc-panel,.pc-card{padding:20px 16px}.pc-actions{flex-direction:column;align-items:stretch}.pc-actions a,.pc-actions button,.pc-actions form{width:100%}}
+
+/* Multi-source selection cards (shared with the existing profile page). */
+.pc-source-picker{width:100%;margin:20px 0 0}
+.pc-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pc-choice{min-width:0;border:1px solid #334155;border-radius:12px;padding:16px;background:#17243b}
+.pc-choice--github{border-color:#2563eb}
+.pc-choice--upcoming{background:#151c2d}
+.pc-choice-label{display:flex;gap:12px;align-items:flex-start;cursor:pointer;min-height:75px}
+.pc-choice-label input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:#2563eb;cursor:pointer}
+.pc-choice-label>span{min-width:0;display:block}
+.pc-choice-label strong{display:block;color:#fff;font-size:17px;line-height:1.3;margin-bottom:7px}
+.pc-choice-label small{display:block;color:#cbd5e1;font-size:14px;line-height:1.5}
+.pc-choice-label--disabled{cursor:not-allowed;opacity:.7}
+.pc-choice-label--disabled input{cursor:not-allowed}
+.pc-choice .pc-badge{margin:12px 0 0}
+.pc-choice .pc-actions{margin-top:14px}
+.pc-picker-note{font-size:14px;color:#cbd5e1;margin:16px 0 0!important}
+.pc-choice .pc-btn{font-size:14px;padding:10px 13px}
+@media(max-width:640px){.pc-choice-grid{grid-template-columns:minmax(0,1fr)}}

@@ -1,0 +1,130 @@
+{# Shared source picker: external providers are additive to the manual profile. #}
+<div class="pc-source-picker" data-pq-source-picker>
+  <div class="pc-choice-grid" role="group" aria-label="Choose how to create your profile">
+    <section class="pc-choice">
+      <label class="pc-choice-label">
+        <input type="checkbox" data-pq-source="manual" checked aria-controls="pq-profile-form">
+        <span><strong>Write it myself</strong><small>Add your own skills, work history and professional summary.</small></span>
+      </label>
+      <span class="pc-badge pc-badge--ready">Always available</span>
+      {% if not onboarding %}
+      <div class="pc-actions">
+        <a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">Edit my profile</a>
+        <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add my work experience</a>
+      </div>
+      {% endif %}
+    </section>
+    {% for card in cards %}
+    {% if card.provider == "github" %}
+    <section class="pc-choice pc-choice--github">
+      {% if card.source %}
+        <form method="post" action="{% url 'profile_connection_toggle' 'github' %}">
+        {% csrf_token %}
+          <label class="pc-choice-label">
+            <input type="checkbox" name="enabled" value="on" data-pq-source="github"
+              {% if card.source.include_in_proposals %}checked{% endif %}
+              onchange="this.form.requestSubmit()">
+            <span><strong>GitHub</strong><small>Imported account: {{ card.source.display_name }}. Tick to include your approved facts, or untick to exclude them.</small></span>
+          </label>
+        </form>
+        {% if card.source.include_in_proposals %}
+        <span class="pc-badge pc-badge--ready">Included in future proposals</span>
+        {% else %}
+        <span class="pc-badge">Connected — approval needed</span>
+        {% endif %}
+        <div class="pc-actions">
+          <a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Review imported facts</a>
+          {% if card.configured %}
+          <a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_start' 'github' %}" data-pq-github-popup>Refresh from GitHub</a>
+          {% endif %}
+        </div>
+      {% elif card.configured %}
+        <label class="pc-choice-label">
+          <input type="checkbox" data-pq-source="github" data-pq-connect-href="{% url 'profile_connection_start' 'github' %}">
+          <span><strong>GitHub</strong><small>Import your public profile and repositories. Selecting GitHub opens GitHub's authorisation window.</small></span>
+        </label>
+        <span class="pc-badge pc-badge--ready">Ready to connect</span>
+        <div class="pc-actions"><a class="pc-btn" data-pq-github-popup href="{% url 'profile_connection_start' 'github' %}">Connect GitHub</a></div>
+      {% else %}
+        <label class="pc-choice-label pc-choice-label--disabled">
+          <input type="checkbox" data-pq-source="github" disabled>
+          <span><strong>GitHub</strong><small>GitHub connection is not available in this test environment yet.</small></span>
+        </label>
+        <span class="pc-badge">Developer configuration pending</span>
+      {% endif %}
+    </section>
+    {% elif card.provider == "linkedin" %}
+    <section class="pc-choice pc-choice--upcoming">
+      <label class="pc-choice-label pc-choice-label--disabled">
+        <input type="checkbox" data-pq-source="linkedin" disabled>
+        <span><strong>LinkedIn</strong><small>Optional connection planned next. Only provider-approved details can be imported.</small></span>
+      </label>
+      <span class="pc-badge">Coming later</span>
+    </section>
+    {% elif card.provider == "upwork" %}
+    <section class="pc-choice pc-choice--upcoming">
+      <label class="pc-choice-label pc-choice-label--disabled">
+        <input type="checkbox" data-pq-source="upwork" disabled>
+        <span><strong>Upwork</strong><small>Optional import awaiting Upwork approval. Access cannot be offered yet.</small></span>
+      </label>
+      <span class="pc-badge">Awaiting Upwork approval</span>
+    </section>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <p class="pc-picker-note">You can select more than one source. Imported data is not used until you review and approve it; your manually entered information remains available. Connecting an account does not replace your ProposalQ login.</p>
+</div>
+<script>
+(function () {
+  "use strict";
+  function launchGitHub(url) {
+    if (!url) return;
+    var sep = url.indexOf("?") < 0 ? "?" : "&";
+    var popup = window.open(url + sep + "popup=1", "proposalqGitHubAuthorization",
+      "popup=yes,width=620,height=740,scrollbars=yes,resizable=yes");
+    if (!popup) {
+      window.location.assign(url);
+      return;
+    }
+    try { popup.focus(); } catch (_) {}
+    var checks = 0;
+    var timer = window.setInterval(function () {
+      checks += 1;
+      try {
+        if (popup.closed) {
+          window.clearInterval(timer);
+          window.location.reload();
+        }
+      } catch (_) {}
+      if (checks > 360) window.clearInterval(timer);
+    }, 1000);
+  }
+  document.querySelectorAll("[data-pq-source-picker]").forEach(function (picker) {
+    var manual = picker.querySelector('[data-pq-source="manual"]');
+    var form = document.getElementById("pq-profile-form");
+    if (manual && form) {
+      manual.addEventListener("change", function () {
+        form.hidden = !manual.checked;
+      });
+    }
+    var connect = picker.querySelector("[data-pq-connect-href]");
+    if (connect) {
+      connect.addEventListener("change", function () {
+        if (connect.checked) launchGitHub(connect.getAttribute("data-pq-connect-href"));
+      });
+    }
+    picker.querySelectorAll("[data-pq-github-popup]").forEach(function (link) {
+      link.addEventListener("click", function (event) {
+        event.preventDefault();
+        launchGitHub(link.href);
+      });
+    });
+  });
+  window.addEventListener("message", function (event) {
+    if (event.origin !== window.location.origin) return;
+    if (!event.data || event.data.type !== "proposalq:oauth-complete" ||
+        event.data.provider !== "github") return;
+    window.location.reload();
+  });
+})();
+</script>

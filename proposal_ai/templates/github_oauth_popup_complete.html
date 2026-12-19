@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>GitHub connected | ProposalQ</title>
+<style>body{background:#0b1120;color:#fff;font:16px/1.6 Arial,sans-serif;padding:30px}
+a{color:#93c5fd}main{max-width:540px;margin:10vh auto;padding:22px;border:1px solid #334155;border-radius:14px;background:#111827}
+h1{margin-top:0;font-size:25px}</style></head><body>
+<main role="status"><h1>GitHub information imported</h1>
+<p>Return to ProposalQ to review the imported information and decide what can be used.</p>
+<p><a href="{{ next_url }}">Return to ProposalQ</a></p></main>
+<script>
+(function () {
+  var message = {type: "proposalq:oauth-complete", provider: "github"};
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage(message, window.location.origin);
+      window.close();
+    }
+  } catch (_) {}
+})();
+</script>
+</body></html>

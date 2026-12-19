@@ -1,64 +1,64 @@
 {% load static %}
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Professional connections | ProposalQ</title>
-<link rel="stylesheet" href="{% static 'css/style.css' %}"><link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+<meta name="robots" content="noindex,nofollow"><title>Create your profile | ProposalQ</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<link rel="stylesheet" href="{% static 'css/navigation.css' %}">
 <link rel="stylesheet" href="{% static 'css/profile-connections.css' %}"></head><body>
 {% include "partials/navbar.html" %}
 <main class="pc-page">
-<a class="pc-back" href="{% if review %}{% url 'profile_connections' %}{% else %}{% url 'dashboard' %}{% endif %}">&larr; {% if review %}Back to connections{% else %}Return to dashboard{% endif %}</a>
+<a class="pc-back" href="{% if review %}{% url 'profile_connections' %}{% else %}{% url 'dashboard' %}{% endif %}">&larr; {% if review %}Back to profile sources{% else %}Return to generator{% endif %}</a>
 {% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
 {% if review %}
-<section class="pc-intro"><p class="pc-kicker">Your information, your choice</p>
-<h1>Review imported {{ review.get_provider_display }} information</h1>
-<p>Select the facts you want ProposalQ to consider. Public GitHub repositories do not independently prove individual authorship. Your selections remain optional.</p></section>
-<section class="pc-panel"><form method="post">{% csrf_token %}
-{% for fact in review.facts %}<label class="pc-fact"><input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids %}checked{% endif %}><span>{{ fact.text }}</span></label>
-{% empty %}<p>No usable information was returned.</p>{% endfor %}
-<label class="pc-fact"><input type="checkbox" name="allow_proposals" {% if review.include_in_proposals %}checked{% endif %}>
-<span>Allow ProposalQ to consider the selected information for future proposals. I can disable this for individual jobs.</span></label>
-<div class="pc-actions"><button class="pc-btn" type="submit">Save reviewed facts</button>
-<a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">Back to connections</a></div></form></section>
+  <section class="pc-intro">
+    <p class="pc-kicker">Your information, your choice</p>
+    <h1>Review {{ review.get_provider_display }} information</h1>
+    <p>These facts were imported from your connected account. Choose what ProposalQ may use. Public repositories do not independently prove individual authorship.</p>
+  </section>
+  <section class="pc-panel">
+    <form method="post">{% csrf_token %}
+    <div class="pc-actions">
+      <button type="button" class="pc-btn pc-btn--outline" onclick="document.querySelectorAll('[name=selected_facts]').forEach(function(x){x.checked=true})">Select all imported facts</button>
+      <button type="button" class="pc-btn pc-btn--outline" onclick="document.querySelectorAll('[name=selected_facts]').forEach(function(x){x.checked=false})">Clear selections</button>
+    </div>
+    {% for fact in review.facts %}
+      <label class="pc-fact"><input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids or not selected_ids %}checked{% endif %}><span>{{ fact.text }}</span></label>
+    {% empty %}<p>No usable information was returned.</p>{% endfor %}
+    <label class="pc-fact"><input type="checkbox" name="allow_proposals" {% if review.include_in_proposals %}checked{% endif %}>
+    <span><strong>Allow ProposalQ to consider these selected facts for future proposals.</strong> You can disable them for an individual job later.</span></label>
+    <div class="pc-actions">
+      <button type="submit" class="pc-btn">Save approved facts</button>
+      <a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">Review later</a>
+    </div></form>
+  </section>
 {% else %}
-<section class="pc-intro"><p class="pc-kicker">Experimental feature • GitHub first</p>
-<h1>Connect professional information</h1>
-<p>Use imported GitHub details, enter professional information manually, <strong>or use both together</strong>. ProposalQ never asks for your GitHub password. LinkedIn and Upwork will be implemented separately after permissions and testing.</p>
-{% if has_imports %}<div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connections_review_all' %}">Review combined information</a></div>{% endif %}
-</section>
-<div class="pc-grid">
-{% for card in cards %}
-<section class="pc-card {% if card.provider == 'github' %}pc-card--primary{% endif %}">
-{% if card.provider == 'github' %}
-<span class="pc-badge pc-badge--ready">PHASE 1 • GITHUB</span><h2>GitHub</h2>
-<p>Import public biography and repositories; review and approve each detail. We do not request private repositories.</p>
-{% if card.source %}
-<p>Imported as <strong>{{ card.source.display_name }}</strong>. Use in proposals: {% if card.source.include_in_proposals %}enabled{% else %}off{% endif %}.</p>
-<div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Review imported facts</a>
-{% if card.configured %}<a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_start' 'github' %}">Reconnect / refresh</a>{% endif %}
-<form method="post" action="{% url 'profile_connection_disconnect' 'github' %}">{% csrf_token %}
-<button class="pc-btn pc-btn--danger" type="submit">Delete imported information</button></form></div>
-{% elif card.configured %}<div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connection_start' 'github' %}">Connect GitHub</a></div>
-{% else %}<p>GitHub developer credentials have not yet been configured in this testing environment.</p>
-<div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connection_github_setup' %}">Set up GitHub connection</a></div>{% endif %}
-{% elif card.provider == 'linkedin' %}
-<span class="pc-badge">NEXT PHASE</span><h2>LinkedIn</h2>
-<p>Basic OpenID Connect identity may be imported once developer access is configured. Standard sign-in does not provide a full CV.</p>
-{% if card.source %}<div class="pc-actions"><a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_review' 'linkedin' %}">Review existing import</a></div>{% else %}
-<details class="pc-disclosure"><summary>What happens next?</summary>
-<p>We'll enable and test LinkedIn separately after GitHub. We will request only authorised data.</p></details>{% endif %}
-{% else %}
-<span class="pc-badge">AWAITING APPROVAL</span><h2>Upwork</h2>
-<p>Upwork integration is awaiting Upwork approval. No authorised commercial account import is available yet.</p>
-<details class="pc-disclosure"><summary>Why isn't this connected?</summary>
-<p>Commercial API access and the relevant permissions must be approved first. ProposalQ will not scrape profiles or collect Upwork passwords.</p></details>
-{% endif %}</section>{% endfor %}
-</div>
-<section class="pc-panel"><h2>Keep your own professional profile and experience</h2>
-<p>You can use <strong>both</strong> imported information and details you add yourself. Imported facts never replace your manual profile; you decide what goes into each proposal.</p>
-<div class="pc-actions">
-<a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">Add or edit my profile</a>
-<a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add my work experience</a>
-<a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Back to generator</a></div>
-<p style="margin-top:18px;font-size:14px">Imports are one-time snapshots. GitHub access tokens are discarded. Deleting an import removes its stored snapshot but not previously generated proposal text.</p>
-</section>
+  <section class="pc-intro">
+    <p class="pc-kicker">Choose more than one if you like</p>
+    <h1>How would you like to build your profile?</h1>
+    <p>Connect a professional account to save time, type your experience yourself, or <strong>mix and match</strong>. GitHub can import public information once configured. You always control what ProposalQ can use.</p>
+    {% include "partials/profile_source_picker.html" %}
+  </section>
+  {% for card in cards %}
+  {% if card.provider == 'github' and card.source %}
+  <section class="pc-panel">
+    <h2>Imported GitHub information</h2>
+    <p>You can review, approve or delete imported facts without losing your manually entered profile.</p>
+    <div class="pc-actions">
+      <a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Choose GitHub facts</a>
+      {% if has_imports %}<a class="pc-btn pc-btn--outline" href="{% url 'profile_connections_review_all' %}">Review combined information</a>{% endif %}
+      <form method="post" action="{% url 'profile_connection_disconnect' 'github' %}">{% csrf_token %}
+      <button type="submit" class="pc-btn pc-btn--outline">Disconnect and delete imported facts</button></form>
+    </div>
+  </section>
+  {% endif %}{% endfor %}
+  <section class="pc-panel">
+    <h2>Continue when you're ready</h2>
+    <p>Manual and connected details can be combined. There is no requirement to connect an external account to use ProposalQ.</p>
+    <div class="pc-actions">
+      <a class="pc-btn" href="{% url 'create_freelancer_profile' %}">Add or edit manual details</a>
+      <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add more experience</a>
+      <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Continue to generator</a>
+    </div>
+    <p style="margin-top:18px;font-size:14px">Account imports are one-time snapshots. GitHub access tokens are discarded after import. Previously generated proposal text is not automatically changed if you later disconnect.</p>
+  </section>
 {% endif %}
 </main></body></html>
