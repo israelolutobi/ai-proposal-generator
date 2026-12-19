@@ -173,7 +173,10 @@ def add_work_experience(request):
 
         return redirect("my_experiences")
 
-    return render(request, "add_experience.html", {"form": form})
+    return render(request, "add_experience.html", {
+        "form": form,
+        "profile_connections_enabled": getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False),
+    })
 
 
 @login_required
@@ -187,6 +190,7 @@ def my_experiences(request):
         "my_experiences.html",
         {
             "experiences": experiences,
+            "profile_connections_enabled": getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False),
         },
     )
 

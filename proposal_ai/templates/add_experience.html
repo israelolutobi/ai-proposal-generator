@@ -68,6 +68,14 @@
         Add one role or project experience at a time. This helps ProposalQ match your experience more accurately to future job descriptions.
     </p>
 
+    {% if profile_connections_enabled %}
+    <p style="margin:-15px 0 26px;line-height:1.6;color:#cbd5e1">
+      Your saved experience is also available in your
+      <a style="color:#93c5fd;font-weight:700" href="{% url 'profile_library' %}">Profile Library</a>.
+      You can return there to connect GitHub or add another source at any time.
+    </p>
+    {% endif %}
+
     {% if form.errors %}
         <div role="alert" style="color:#ef4444;">
             {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}

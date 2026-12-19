@@ -109,6 +109,12 @@ class ConnectedProfileTests(TestCase):
         self.assertEqual(source.selected_ids, ["secret"])
         self.assertTrue(source.include_in_proposals)
 
+    def test_manual_experience_pages_link_back_to_library(self):
+        form = self.client.get(reverse("add_work_experience"))
+        self.assertContains(form, reverse("profile_library"))
+        list_page = self.client.get(reverse("my_experiences"))
+        self.assertContains(list_page, reverse("profile_library"))
+
     def test_source_picker_onboarding_supports_multiple_choices(self):
         page = self.client.get(reverse("create_freelancer_profile"))
         self.assertContains(page, "How would you like to build your profile?")
