@@ -805,6 +805,26 @@
             <!-- ACTIONS -->
             <!-- ================================================= -->
 
+            {% if connected_context_preview %}
+            <fieldset style="border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:25px;color:#cbd5e1">
+              <legend style="font-weight:bold;">Connected professional information (optional)</legend>
+              <p style="line-height:1.6">These are the details you previously approved from external accounts. ProposalQ can consider only relevant information; it must not assume these facts prove technical expertise.</p>
+              <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+                <input type="checkbox" name="use_connected_facts" value="on"
+                {% if form.is_bound %}{% if form.use_connected_facts.value %}checked{% endif %}
+                {% else %}checked{% endif %}
+                style="margin-top:5px;width:20px;height:20px">
+                <span>Allow ProposalQ to consider my approved connected profile facts for <strong>this proposal</strong>.</span>
+              </label>
+              <details style="margin:15px 0">
+                <summary style="cursor:pointer;color:#93c5fd">Preview the information available to the generator</summary>
+                <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1120;border-radius:9px;padding:14px;font-family:inherit;line-height:1.6">{{ connected_context_preview }}</pre>
+              </details>
+              <a href="{% url 'profile_connections_review_all' %}" style="color:#93c5fd">Review information across all connected accounts</a>
+              <p style="font-size:13px">Changing global selections opens another page; you can return to this opportunity afterward. Uncheck the box to exclude external information from this request.</p>
+            </fieldset>
+            {% endif %}
+
             <fieldset style="border:1px solid #334155; border-radius:12px; padding:20px; margin-bottom:25px; color:#cbd5e1;">
                 <legend style="font-weight:bold;">{{ form.selected_experiences.label }}</legend>
                 <p>{{ form.selected_experiences.help_text }}</p>

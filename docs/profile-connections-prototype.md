@@ -37,3 +37,21 @@ Tests mock provider calls and must not contact third-party services.
 
 A user who reviews and enables connected facts can proceed with a neutral
 minimal freelancer profile instead of completing the manual experience fields.
+
+
+## Combined, reviewable profile — second development iteration
+
+- `/connections/review-all/`: one screen shows both imported sources and
+  offers independent per-provider opt-in and individual fact selection.
+  Inactive/unselected provider facts cannot reach the generator.
+- `/confirm-job/<id>/`: after proposal details are extracted, users can preview
+  selected facts and disable external information for **that proposal** without
+  disconnecting any account.
+- The model is instructed to treat connected facts as unverified reference
+  material and only use details relevant to the job. We do not claim any
+  automatic external validation, job-success guarantee or proven authorship.
+- Disabling the feature globally also stops previously imported facts from
+  entering prompts. Disconnecting deletes the import snapshot, but previously
+  generated proposal documents may still contain text that used those facts.
+- No Upwork OAuth or broader LinkedIn work-history import is enabled: approval
+  and permitted scopes are required first.

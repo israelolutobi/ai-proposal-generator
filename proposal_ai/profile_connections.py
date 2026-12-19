@@ -5,6 +5,7 @@ import requests
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -67,7 +68,13 @@ def public_github_facts(account, repos):
     return result
 
 def selected_profile_context(user):
-    """Only user-approved facts are sent to proposal generation; bounded size."""
+    """Return only explicitly user-approved, bounded facts.
+
+    This supplies possible evidence to the model, not assertions of skill.
+    The generator must use only information relevant to the given job.
+    """
+    if not getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False):
+        return ""
     remaining = 1700
     lines = []
     for source in ConnectedProfile.objects.filter(user=user, include_in_proposals=True).order_by("provider"):
@@ -95,7 +102,52 @@ def index(request):
             "provider": provider, "label": label, "source": sources.get(provider),
             "configured": bool(all(credentials(provider))) if provider in PROVIDERS else False,
         })
-    return render(request, "profile_connections.html", {"cards": cards, "review": None})
+    return render(request, "profile_connections.html", {"cards": cards, "review": None,
+                                                      "has_imports": bool(sources)})
+
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def review_all(request):
+    """One consent screen combining several approved provider snapshots.
+
+    A POST replaces selections for *owned* providers only. If any item is
+    invalid, no source is altered. Upwork stays unavailable without approval.
+    """
+    ensure_enabled()
+    sources = list(ConnectedProfile.objects.filter(user=request.user).order_by("provider"))
+    if request.method == "POST":
+        if not sources:
+            return redirect("profile_connections")
+        choices = {}
+        for source in sources:
+            allowed = {str(fact.get("id")) for fact in source.facts
+                       if isinstance(fact, dict) and fact.get("id") is not None}
+            selected = list(dict.fromkeys(request.POST.getlist("selected_" + source.provider)))
+            if not set(selected).issubset(allowed):
+                messages.error(request, "Some imported details could not be validated. Nothing was changed.")
+                return redirect("profile_connections_review_all")
+            choices[source.pk] = (selected, bool(
+                selected and request.POST.get("enable_" + source.provider) == "on"
+            ))
+        with transaction.atomic():
+            for source in sources:
+                selected, enabled = choices[source.pk]
+                source.selected_ids = selected
+                source.include_in_proposals = enabled
+                source.save(update_fields=["selected_ids", "include_in_proposals"])
+            if any(enabled for _selected, enabled in choices.values()):
+                FreelancerProfile.objects.get_or_create(
+                    user=request.user, defaults={"professional_title": "Freelancer", "profile_summary": ""}
+                )
+        messages.success(request, "Your combined profile choices were saved.")
+        return redirect("profile_connections")
+
+    return render(request, "review_connected_facts.html", {
+        "sources": sources,
+        "active_context": selected_profile_context(request.user),
+    })
+
 
 @login_required
 @require_GET

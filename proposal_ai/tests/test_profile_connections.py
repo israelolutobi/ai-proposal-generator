@@ -74,6 +74,64 @@ class ConnectedProfileTests(TestCase):
         self.assertTrue(FreelancerProfile.objects.filter(user=self.user).exists())
         self.assertNotIn("someone/open", selected_profile_context(self.user))
 
+    def test_review_all_combines_multiple_consented_sources(self):
+        github = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="11", display_name="Dev",
+            facts=[{"id":"repo","text":"Public Python Django project"}, {"id":"bio","text":"Unrelated bio"}],
+        )
+        linkedin = ConnectedProfile.objects.create(
+            user=self.user, provider="linkedin", provider_user_id="12", display_name="Member",
+            facts=[{"id":"name","text":"LinkedIn member display name: Ada"}],
+        )
+        page = self.client.get(reverse("profile_connections_review_all"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Public Python Django project")
+        self.assertContains(page, "LinkedIn member display name: Ada")
+        response = self.client.post(reverse("profile_connections_review_all"), {
+            "selected_github": ["repo"], "enable_github": "on",
+            "selected_linkedin": ["name"], "enable_linkedin": "on",
+        })
+        self.assertRedirects(response, reverse("profile_connections"))
+        github.refresh_from_db()
+        linkedin.refresh_from_db()
+        self.assertTrue(github.include_in_proposals)
+        self.assertTrue(linkedin.include_in_proposals)
+        self.assertTrue(FreelancerProfile.objects.filter(user=self.user).exists())
+        context = selected_profile_context(self.user)
+        self.assertIn("Public Python Django project", context)
+        self.assertIn("LinkedIn member display name", context)
+        self.assertNotIn("Unrelated bio", context)
+        self.client.post(reverse("profile_connections_review_all"), {
+            "selected_github": ["repo"], "enable_github": "on",
+        })
+        linkedin.refresh_from_db()
+        self.assertFalse(linkedin.include_in_proposals)
+        self.assertNotIn("LinkedIn member display name", selected_profile_context(self.user))
+
+    def test_combined_review_rejects_invalid_fact_without_partial_changes(self):
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="11",
+            display_name="Dev", facts=[{"id":"real","text":"Verified as imported only"}],
+            selected_ids=["real"], include_in_proposals=True,
+        )
+        response = self.client.post(reverse("profile_connections_review_all"), {
+            "selected_github": ["invented"], "enable_github": "on",
+        })
+        self.assertRedirects(response, reverse("profile_connections_review_all"))
+        source.refresh_from_db()
+        self.assertEqual(source.selected_ids, ["real"])
+        self.assertTrue(source.include_in_proposals)
+
+    def test_connected_facts_disabled_by_feature_flag(self):
+        ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="11",
+            display_name="Dev", facts=[{"id":"bio","text":"Django"}],
+            selected_ids=["bio"], include_in_proposals=True,
+        )
+        self.assertIn("Django", selected_profile_context(self.user))
+        with override_settings(PROFILE_CONNECTIONS_ENABLED=False):
+            self.assertEqual(selected_profile_context(self.user), "")
+
     def test_cross_user_read_denied_and_disconnect_post_only(self):
         other = get_user_model().objects.create_user(username="other", password="test-pass")
         ConnectedProfile.objects.create(user=other, provider="github", provider_user_id="9",

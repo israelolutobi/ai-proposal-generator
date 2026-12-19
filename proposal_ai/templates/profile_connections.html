@@ -34,6 +34,9 @@ body{margin:0;background:#0b1120;color:white;font-family:Arial,sans-serif}
 {% else %}
 <h1>Connect professional accounts (optional)</h1>
 <p class="pc-muted">Less typing, more useful background. Choose GitHub or LinkedIn, review imported details and decide what belongs in proposals. You can always enter your experience manually instead.</p>
+{% if has_imports %}
+<p><a class="pc-button" href="{% url 'profile_connections_review_all' %}">Combine and review imported information from every account</a></p>
+{% endif %}
 <div class="pc-grid">
 {% for card in cards %}
 <section class="pc-card"><h2>{{ card.label }}</h2>

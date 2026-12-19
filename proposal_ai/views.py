@@ -786,8 +786,10 @@ def confirm_job_features(request, job_post_id):
         )
 
 
-        # Only relevant user-approved connected facts can enrich proposal context.
-        profile_context += selected_profile_context(request.user)
+        # The per-job option lets the freelancer exclude ALL external facts
+        # without disconnecting or changing their global preferences.
+        if form.cleaned_data.get("use_connected_facts"):
+            profile_context += selected_profile_context(request.user)
 
         # ---------------------------------------------------------
         # BUILD WORK EXPERIENCE CONTEXT
@@ -884,6 +886,12 @@ The result must feel natural, credible, specific and human rather than like
 generic AI-generated marketing copy.
 
 STRICT WRITING RULES:
+
+CONNECTED PROFILE INFORMATION (IF PROVIDED):
+Treat imported information as optional supporting context, not verified
+qualifications or proof of authorship. Select only details relevant to the
+client's stated needs. Never claim that the freelancer personally built a
+repository or held a role without explicit evidence for that claim.
 
 1. Use natural conversational professional English.
 
@@ -1166,6 +1174,7 @@ CONFIRMED JOB DETAILS
         {
             "job_post": job_post,
             "form": form,
+            "connected_context_preview": selected_profile_context(request.user),
             "ai_nonce": ai_form_nonce(request, ai_control.Operation.PROPOSAL_GENERATION, job_post.pk, fresh=admitted is not None or control_error is not None),
             "ai_regeneration": admitted is not None or request.GET.get("regenerate") == "1" or control_error is not None,
             "ai_allowance": control_error.metadata if control_error else {},
