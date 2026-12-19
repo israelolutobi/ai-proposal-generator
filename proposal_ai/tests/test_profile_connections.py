@@ -38,10 +38,13 @@ class ConnectedProfileTests(TestCase):
     @override_settings(GITHUB_OAUTH_CLIENT_ID="", GITHUB_OAUTH_CLIENT_SECRET="")
     def test_github_setup_is_clickable_when_not_configured(self):
         page = self.client.get(reverse("profile_connections"))
-        self.assertContains(page, reverse("profile_connection_github_setup"))
-        self.assertContains(page, "Set up GitHub connection")
+        # Developer setup must NOT appear in customer onboarding.
+        self.assertNotContains(page, reverse("profile_connection_github_setup"))
+        self.assertContains(page, "Developer configuration pending")
         self.assertContains(page, "Add my work experience")
-        self.assertContains(page, "both")
+        self.assertContains(page, "mix and match")
+        self.assertContains(page, 'data-pq-source="github"')
+        self.assertContains(page, "disabled")
         start = self.client.get(reverse("profile_connection_start", args=["github"]))
         self.assertRedirects(start, reverse("profile_connection_github_setup"))
         response = self.client.get(reverse("profile_connection_github_setup"), secure=True,
@@ -72,6 +75,13 @@ class ConnectedProfileTests(TestCase):
         self.assertContains(page, 'data-pq-source="linkedin"')
         self.assertContains(page, 'data-pq-source="upwork"')
         self.assertContains(page, 'id="pq-profile-form"')
+
+    def test_github_picker_goes_directly_to_authorisation_when_ready(self):
+        page = self.client.get(reverse("create_freelancer_profile"))
+        self.assertContains(page, 'data-pq-connect-href="/connections/connect/github/"')
+        self.assertContains(page, 'data-pq-github-popup')
+        self.assertContains(page, "GitHub")
+        self.assertNotContains(page, "Developer configuration pending")
 
     def test_source_toggle_requires_imported_and_reviewed_facts(self):
         url = reverse("profile_connection_toggle", args=["github"])
@@ -266,7 +276,7 @@ class ConnectedProfileTests(TestCase):
     def test_manual_profile_entry_is_available_alongside_connections(self):
         page = self.client.get(reverse("create_freelancer_profile"))
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "or use both together")
+        self.assertContains(page, "work together")
         self.assertContains(page, 'id="pq-profile-form"')
         self.assertContains(page, reverse("profile_connections"))
 

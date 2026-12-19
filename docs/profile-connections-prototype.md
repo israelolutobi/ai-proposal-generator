@@ -64,3 +64,26 @@ minimal freelancer profile instead of completing the manual experience fields.
 - LinkedIn is next phase; Upwork remains blocked on commercial API permissions.
 - Register your OAuth app through https://github.com/settings/developers and use the exact callback URL displayed in the running development environment. Never put OAuth secrets in chat, customer forms, repository files or screenshots.
 - Production remains disabled by default and the PR remains a draft.
+
+## Multi-source profile creation UX (19 December 2026, experimental)
+
+- Customers see **How would you like to build your profile?** with a
+  multi-choice picker on both account connections and manual onboarding.
+- **Write it myself** toggles visibility of the manual editor in onboarding.
+  Existing manually entered data is always preserved; unchecking this UI
+  option does not delete it or change generation consent.
+- **GitHub**: when OAuth credentials are configured, clicking its checkbox
+  or Connect GitHub immediately opens GitHub's authorisation in a popup,
+  falling back to the same tab if popups are blocked. No developer setup
+  screen appears in the customer journey.
+- The popup callback notifies the same-origin opener to refresh the chooser;
+  the user then explicitly approves imported facts on a review page.
+- Already-imported GitHub facts can be included/excluded with a checkbox
+  without deleting the import. Enabling requires facts to have been reviewed.
+- LinkedIn and Upwork are visibly future sources and cannot be selected
+  until those providers' permissions and functionality are ready.
+- The separate developer-only setup guide remains available at
+  `/connections/setup/github/` for the ProposalQ owner, not as part of
+  customer onboarding.
+- GitHub OAuth credentials must still be registered and verified in a
+  non-production environment. None are committed or embedded in templates.
