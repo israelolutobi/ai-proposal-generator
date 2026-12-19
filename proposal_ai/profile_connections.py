@@ -83,7 +83,7 @@ def public_github_facts(account, repos):
         name = clean(repository.get("full_name"), 130)
         if name:
             result.append({
-                "id": "repo" + str(len(result)),
+                "id": "repo:" + str(repository.get("id") or name),
                 "text": "Public repository " + name + "; language: " + clean(repository.get("language"), 50)
                         + "; description: " + clean(repository.get("description"), 170)
                         + ". Repository presence does not prove individual authorship.",
@@ -304,11 +304,28 @@ def callback(request, provider):
             facts = [{"id": "name", "text": "LinkedIn member display name: " + display}] if display else []
         if not facts or not user_id:
             raise ValueError("No usable facts")
-        ConnectedProfile.objects.update_or_create(
-            user=request.user, provider=provider,
-            defaults={"provider_user_id": user_id[:255], "display_name": display,
-                      "facts": facts, "selected_ids": [], "include_in_proposals": False},
-        )
+        # Preserve prior approval for the same external identity and stable fact
+        # IDs. New facts and switched accounts always require fresh consent.
+        with transaction.atomic():
+            existing = ConnectedProfile.objects.select_for_update().filter(
+                user=request.user, provider=provider
+            ).first()
+            old_ids = (
+                set(existing.selected_ids)
+                if existing and existing.provider_user_id == user_id[:255]
+                else set()
+            )
+            available = {fact["id"] for fact in facts if isinstance(fact, dict)}
+            selected_ids = [fact["id"] for fact in facts if fact.get("id") in old_ids
+                            and fact.get("id") in available]
+            enabled = bool(selected_ids and existing and existing.include_in_proposals
+                           and existing.provider_user_id == user_id[:255])
+            ConnectedProfile.objects.update_or_create(
+                user=request.user, provider=provider,
+                defaults={"provider_user_id": user_id[:255], "display_name": display,
+                          "facts": facts, "selected_ids": selected_ids,
+                          "include_in_proposals": enabled},
+            )
     except (requests.RequestException, TypeError, ValueError, KeyError):
         messages.error(request, "The provider information could not be imported.")
         return redirect("profile_connections")

@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from proposal_ai.models import ConnectedProfile, FreelancerProfile, JobPost, WorkExperience
 from proposal_ai.forms import ProposalGenerationForm
-from proposal_ai.profile_connections import pkce_challenge, selected_profile_context
+from proposal_ai.profile_connections import pkce_challenge, public_github_facts, selected_profile_context
 
 @override_settings(PROFILE_CONNECTIONS_ENABLED=True,
                    GITHUB_OAUTH_CLIENT_ID="test-client",
@@ -195,6 +195,54 @@ class ConnectedProfileTests(TestCase):
         self.assertIn("Django APIs", selected_profile_context(self.user))
         self.assertTrue(FreelancerProfile.objects.filter(user=self.user).exists())
         self.assertNotIn("someone/open", selected_profile_context(self.user))
+
+    def test_github_fact_ids_stable_when_repository_order_changes(self):
+        repo_a = {"id": 100, "private": False, "full_name": "owner/alpha",
+                  "language": "Python", "description": "API"}
+        repo_b = {"id": 200, "private": False, "full_name": "owner/beta",
+                  "language": "Python", "description": "CLI"}
+        first = public_github_facts({"id": 42, "bio": "Python"}, [repo_a, repo_b])
+        second = public_github_facts({"id": 42, "bio": "Python"}, [repo_b, repo_a])
+        self.assertEqual({x["id"] for x in first}, {x["id"] for x in second})
+        self.assertIn("repo:100", {x["id"] for x in first})
+
+    @patch("proposal_ai.profile_connections.requests.get")
+    @patch("proposal_ai.profile_connections.requests.post")
+    def test_refresh_preserves_approval_only_for_same_github_account(self, post, get):
+        profile = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="42",
+            display_name="Owner",
+            facts=[{"id": "bio", "text": "Old biography"}],
+            selected_ids=["bio"], include_in_proposals=True,
+        )
+        post.return_value = Mock(json=Mock(return_value={"access_token": "temporary"}))
+        def api_response(user_id):
+            return [
+                Mock(json=Mock(return_value={"id": user_id, "login": "owner",
+                                             "name": "Owner", "bio": "Updated biography"})),
+                Mock(json=Mock(return_value=[
+                    {"id": 800, "private": False, "full_name": "owner/new",
+                     "language": "Python", "description": "New project"},
+                ])),
+            ]
+        get.side_effect = api_response(42)
+        start = self.client.get(reverse("profile_connection_start", args=["github"]))
+        state = parse_qs(urlsplit(start.url).query)["state"][0]
+        self.client.get(reverse("profile_connection_callback", args=["github"]),
+                        {"state": state, "code": "token-a"})
+        profile.refresh_from_db()
+        self.assertEqual(profile.selected_ids, ["bio"])
+        self.assertTrue(profile.include_in_proposals)
+        self.assertNotIn("New project", selected_profile_context(self.user))
+        get.side_effect = api_response(999)
+        start = self.client.get(reverse("profile_connection_start", args=["github"]))
+        state = parse_qs(urlsplit(start.url).query)["state"][0]
+        self.client.get(reverse("profile_connection_callback", args=["github"]),
+                        {"state": state, "code": "token-b"})
+        profile.refresh_from_db()
+        self.assertEqual(profile.provider_user_id, "999")
+        self.assertFalse(profile.include_in_proposals)
+        self.assertEqual(profile.selected_ids, [])
 
     def test_review_all_combines_multiple_consented_sources(self):
         github = ConnectedProfile.objects.create(
