@@ -3,7 +3,8 @@ from urllib.parse import parse_qs, urlsplit
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from proposal_ai.models import ConnectedProfile, FreelancerProfile
+from proposal_ai.models import ConnectedProfile, FreelancerProfile, JobPost
+from proposal_ai.forms import ProposalGenerationForm
 from proposal_ai.profile_connections import selected_profile_context
 
 @override_settings(PROFILE_CONNECTIONS_ENABLED=True,
@@ -131,6 +132,64 @@ class ConnectedProfileTests(TestCase):
         self.assertIn("Django", selected_profile_context(self.user))
         with override_settings(PROFILE_CONNECTIONS_ENABLED=False):
             self.assertEqual(selected_profile_context(self.user), "")
+
+    def test_confirm_job_previews_combined_approved_context(self):
+        FreelancerProfile.objects.create(user=self.user, professional_title="Backend Freelancer")
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="8",
+            display_name="Tester",
+            facts=[{"id": "bio", "text": "Python Django backend developer"}],
+            selected_ids=["bio"], include_in_proposals=True,
+        )
+        job = JobPost.objects.create(user=self.user, platform="Upwork",
+                                     job_title="Django REST API",
+                                     job_description="Develop a Django REST API.")
+        url = reverse("confirm_job_features", args=[job.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Python Django backend developer")
+        self.assertContains(response, "use_connected_facts")
+        source.selected_ids = []
+        source.include_in_proposals = False
+        source.save()
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Connected professional information (optional)")
+
+    def test_job_form_connection_consent_is_optional(self):
+        profile = FreelancerProfile.objects.create(user=self.user, professional_title="Freelancer")
+        job = JobPost.objects.create(user=self.user, job_title="API",
+                                     job_description="Build an API.")
+        payload = {
+            "job_title": "API", "job_description": "Build an API.",
+            "experience_selection_submitted": "1",
+        }
+        opted_out = ProposalGenerationForm(payload, instance=job, user=self.user, profile=profile)
+        self.assertTrue(opted_out.is_valid(), opted_out.errors)
+        self.assertFalse(opted_out.cleaned_data["use_connected_facts"])
+        opted_in = ProposalGenerationForm(
+            dict(payload, use_connected_facts="on"), instance=job,
+            user=self.user, profile=profile,
+        )
+        self.assertTrue(opted_in.is_valid(), opted_in.errors)
+        self.assertTrue(opted_in.cleaned_data["use_connected_facts"])
+
+    def test_combined_review_cannot_edit_other_account_imports(self):
+        other = get_user_model().objects.create_user(username="external-owner", password="test-pass")
+        record = ConnectedProfile.objects.create(
+            user=other, provider="linkedin", provider_user_id="other-id",
+            display_name="Private Member",
+            facts=[{"id": "name", "text": "Do not expose"}],
+            selected_ids=["name"], include_in_proposals=True,
+        )
+        self.client.post(reverse("profile_connections_review_all"), {
+            "selected_linkedin": ["name"], "enable_linkedin": "on",
+        })
+        record.refresh_from_db()
+        self.assertTrue(record.include_in_proposals)
+        self.assertEqual(record.selected_ids, ["name"])
+        page = self.client.get(reverse("profile_connections_review_all"))
+        self.assertNotContains(page, "Do not expose")
 
     def test_cross_user_read_denied_and_disconnect_post_only(self):
         other = get_user_model().objects.create_user(username="other", password="test-pass")

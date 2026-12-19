@@ -42,3 +42,9 @@ jobs:
           APP_ENV: development
           DATABASE_URL: ''
         run: python manage.py test proposal_ai.tests.test_profile_connections
+      - name: Regression smoke tests for profiles, generator modes and SEO
+        env:
+          SECRET_KEY: test-only-placeholder-not-for-production
+          APP_ENV: development
+          DATABASE_URL: ''
+        run: python manage.py test mysite.test_profiles_experiences mysite.test_generation_modes proposal_ai.tests.test_sitemap
