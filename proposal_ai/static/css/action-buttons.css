@@ -1,3 +1,4 @@
+
 /* ProposalQ shared responsive action groups */
 
 .pq-action-group {
@@ -27,11 +28,48 @@
     margin: 0;
 }
 
+/* Forms must occupy their full grid column.
+   This keeps Delete Proposal aligned with
+   Copy Cover Letter and Confirm Usage. */
+
+.pq-action-group > form {
+    display: flex !important;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+/* Apply the same sizing and alignment to
+   buttons nested inside action forms. */
+
+.pq-action-group > form > button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    max-width: 100%;
+    margin: 0;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* Keyboard accessibility */
+
 .pq-action-group > a:focus-visible,
-.pq-action-group > button:focus-visible {
+.pq-action-group > button:focus-visible,
+.pq-action-group > form > button:focus-visible {
     outline: 3px solid #93c5fd;
     outline-offset: 3px;
 }
+
+/* Tablet: two columns, with the final
+   odd action spanning the full row. */
 
 @media (min-width: 601px) and (max-width: 900px) {
     .pq-action-group {
@@ -42,6 +80,8 @@
         grid-column: 1 / -1;
     }
 }
+
+/* Mobile: stack all actions vertically. */
 
 @media (max-width: 600px) {
     .pq-action-group {

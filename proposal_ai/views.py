@@ -380,6 +380,20 @@ def generate_proposal(request):
 
 
 @login_required
+@require_POST
+def delete_proposal(request, proposal_id):
+    """Delete a user's saved proposal without removing its AI usage ledger."""
+    with transaction.atomic():
+        proposal = get_object_or_404(
+            Proposal.objects.select_for_update(),
+            pk=proposal_id,
+            user=request.user,
+        )
+        proposal.delete()
+    return redirect("dashboard")
+
+
+@login_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def confirm_use_proposal(request, proposal_id):
     proposal = get_object_or_404(

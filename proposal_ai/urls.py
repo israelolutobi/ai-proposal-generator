@@ -80,6 +80,12 @@ urlpatterns = [
     ),
 
     path(
+        "delete-proposal/<int:proposal_id>/",
+        views.delete_proposal,
+        name="delete_proposal"
+    ),
+
+    path(
         "extract-job/",
         views.extract_job_features,
         name="extract_job_features"

@@ -311,7 +311,8 @@ class JobConfirmationTests(JobValidationTestCase):
         data = self.job_data(user=self.other.pk, user_id=self.other.pk, owner=self.other.pk,
                              id=self.other_job.pk, raw_job_text="Changed raw text", confirmed_by_user=False)
         response = self.client.post(self.confirm_url(), data)
-        self.assertRedirects(response, reverse("dashboard"))
+        proposal = Proposal.objects.get(user=self.owner)
+        self.assertRedirects(response, f"{reverse('dashboard')}#proposal-{proposal.pk}")
         self.job.refresh_from_db()
         self.assertEqual(self.job.user_id, self.owner.pk)
         self.assertEqual(self.job.raw_job_text, "Original pasted text")
@@ -439,7 +440,7 @@ class JobConfirmationTests(JobValidationTestCase):
     def test_external_generation_occurs_before_any_confirmation_write(self):
         before = self.stored_data()
         response = self.provider.return_value
-        def verify_before_call(writing_instructions, application_context):
+        def verify_before_call(writing_instructions, application_context, **kwargs):
             self.assertEqual(self.stored_data(), before)
             return response
         self.provider.side_effect = verify_before_call
@@ -491,7 +492,8 @@ class JobWorkflowSecurityTests(JobValidationTestCase):
         self.output("Mock application")
         response = client.post(url, {**self.job_data(), "ai_nonce": page.context["ai_nonce"], "csrfmiddlewaretoken": client.cookies["csrftoken"].value},
                                secure=True, HTTP_REFERER="https://testserver" + url)
-        self.assertRedirects(response, reverse("dashboard"), fetch_redirect_response=False)
+        proposal = Proposal.objects.get(user=self.owner)
+        self.assertRedirects(response, f"{reverse('dashboard')}#proposal-{proposal.pk}", fetch_redirect_response=False)
         self.assertEqual(Proposal.objects.count(), 1)
 
     def test_other_http_methods_do_not_persist_or_call_ai(self):

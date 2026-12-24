@@ -396,7 +396,8 @@ class AICallerTests(TestCase):
     def test_proposal_success_persists_confirmed_job_and_proposal(self):
         self.calls["generate_proposal"].return_value = service_result("Generated — proposal.")
         response = self.client.post(self.confirm_url(), self.job_data())
-        self.assertRedirects(response, reverse("dashboard"))
+        proposal = Proposal.objects.get(user=self.owner)
+        self.assertRedirects(response, f"{reverse('dashboard')}#proposal-{proposal.pk}")
         self.job.refresh_from_db()
         self.assertTrue(self.job.confirmed_by_user)
         self.assertEqual(self.job.job_title, "Updated job")

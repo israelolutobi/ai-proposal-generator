@@ -561,7 +561,7 @@
 
 
                         <div class="pq-action-group" style="
-                            --pq-action-columns:2;
+                            --pq-action-columns:3;
                             margin-top:18px;
                         ">
 
@@ -618,6 +618,21 @@
                                 </a>
 
                             {% endif %}
+
+                            <form
+                                method="post"
+                                action="{% url 'delete_proposal' proposal.id %}"
+                                onsubmit="return confirm('Permanently delete this proposal? Any submission and outcome history will also be deleted. This cannot be undone, and your monthly generation allowance will not be refunded.');"
+                                style="display:inline;"
+                            >
+                                {% csrf_token %}
+                                <button
+                                    type="submit"
+                                    style="background-color:#7f1d1d;color:white;padding:12px 18px;border:none;border-radius:8px;font-weight:bold;cursor:pointer;"
+                                >
+                                    Delete Proposal
+                                </button>
+                            </form>
 
                         </div>
 

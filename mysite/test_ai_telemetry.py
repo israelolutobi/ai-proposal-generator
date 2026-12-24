@@ -647,7 +647,7 @@ class WorkflowTelemetryTests(LedgerCase):
         row = self.assert_evidence()
         self.assertEqual(row.proposal.final_text, PRIVATE)
         self.assertEqual(row.response_text_characters, len(PRIVATE))
-        self.assertEqual(row.completion_token_cap, 6144)
+        self.assertEqual(row.completion_token_cap, 4096)
 
     def test_extraction_json_rejection_preserves_provider_evidence(self):
         self.assertEqual(self.post(O.JOB_EXTRACTION, "not JSON").status_code, 200)
