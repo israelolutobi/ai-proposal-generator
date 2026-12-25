@@ -110,3 +110,27 @@ minimal freelancer profile instead of completing the manual experience fields.
   and DEBUG is on and the test user is staff. Customers will not see developer
   setup instructions. GitHub OAuth cannot run until the app is registered and
   its client credentials configured.
+
+## Repository-first MVP refinement (25 December 2026)
+
+- GitHub repositories are individual selectable project records in the Profile Library:
+  name, description, primary language and GitHub URL. Public profile name and
+  biography remain separately selectable basic information.
+- OAuth still requests `read:user`, imports only public owned repositories,
+  retains no access token, and never downloads source-code contents. Up to
+  ten pages of 100 repositories (1,000 total) are fetched per connection.
+  This is a deliberate safety/performance cap, not an unlimited import.
+- The library shows compact repository cards, search and 20-at-a-time
+  pagination. Filtering or paging doesn't change saved selections.
+- Selecting items and saving is the approval for future proposals.
+  No second provider-wide consent checkbox is required. Selecting none
+  excludes the provider; per-proposal exclusion remains available.
+- Navigation on connection, setup and library pages uses the same styled
+  outline button pattern. OAuth functionality and production feature flag
+  are otherwise unchanged.
+- Repository authorship/skill and delivery outcomes are not inferred.
+  Advanced project analysis, commit history, private repos, LinkedIn and
+  Upwork integration remain out of scope.
+- JSON snapshot storage and the 1,700-character prompt evidence limit remain
+  MVP constraints; do not claim that every selected repository reaches every
+  generated proposal.

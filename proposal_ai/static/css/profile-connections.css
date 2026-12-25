@@ -18,8 +18,8 @@
 .pc-btn--danger{background:transparent;border-color:#ef4444;color:#fca5a5}
 .pc-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px}
 .pc-actions form{margin:0}
-.pc-page a.pc-back{display:inline-block;color:#bfdbfe;text-decoration:none;margin:0 0 18px;font-weight:bold}
-.pc-page a.pc-back:hover{text-decoration:underline}
+.pc-page a.pc-back{display:inline-flex;align-items:center;background:#334155;border-color:#64748b;color:#f8fafc;text-decoration:none;margin:0 0 18px;font-weight:700;max-width:100%}
+.pc-page a.pc-back:hover{background:#475569;border-color:#94a3b8;color:white;text-decoration:none}
 .pc-page a:focus-visible,.pc-page button:focus-visible,.pc-page input:focus-visible,.pc-page summary:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
 .pc-fact{display:flex;gap:12px;align-items:flex-start;padding:13px;border:1px solid #334155;background:#17243b;border-radius:10px;margin:10px 0;overflow-wrap:anywhere}
 .pc-fact input{flex-shrink:0;width:19px;height:19px;margin-top:4px;accent-color:#2563eb}
@@ -65,3 +65,19 @@
 .pc-filter-note{font-size:13px;margin-top:8px!important}
 #profile-library [data-pc-fact][hidden]{display:none!important}
 @media(max-width:600px){.pc-stat-grid{grid-template-columns:1fr}.pc-stat{display:flex;gap:15px;align-items:center}.pc-stat strong{min-width:48px}}
+
+/* Compact repository cards use the same action-button visual language. */
+.pc-repo-card{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px}
+.pc-repo-choice{display:flex;align-items:flex-start;gap:12px;min-width:0;flex:1 1 300px;cursor:pointer}
+.pc-repo-choice input{flex:none;width:19px;height:19px;accent-color:#2563eb;margin-top:5px}
+.pc-repo-details{display:flex;flex-direction:column;gap:5px;min-width:0;overflow-wrap:anywhere}
+.pc-repo-title{color:#f8fafc;font-size:16px}
+.pc-repo-description{color:#cbd5e1;font-size:14px}
+.pc-repo-language{display:inline-flex;align-self:flex-start;border:1px solid #475569;border-radius:6px;background:#1e293b;color:#dbeafe;padding:2px 8px;font-size:12px;font-weight:700}
+.pc-page a.pc-repo-link{color:#93c5fd;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.pc-page a.pc-repo-link:hover{color:#fff}
+.pc-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;flex-wrap:wrap}
+.pc-pagination .pc-btn{padding:8px 13px}
+.pc-pagination .pc-btn:disabled{opacity:.45;cursor:not-allowed}
+.pc-pagination [data-pc-list-status]{font-size:13px}
+@media(max-width:600px){.pc-repo-card{flex-direction:column}.pc-repo-link{margin-left:31px}.pc-pagination{flex-direction:row}.pc-pagination .pc-btn{width:auto;flex:1 1 90px}.pc-pagination [data-pc-list-status]{order:-1;width:100%;text-align:center}}

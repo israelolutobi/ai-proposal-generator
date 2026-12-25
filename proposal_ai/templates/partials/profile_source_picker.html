@@ -18,22 +18,16 @@
     {% if card.provider == "github" %}
     <section class="pc-choice pc-choice--github">
       {% if card.source %}
-        <form method="post" action="{% url 'profile_connection_toggle' 'github' %}">
-        {% csrf_token %}
-          <label class="pc-choice-label">
-            <input type="checkbox" name="enabled" value="on" data-pq-source="github"
-              {% if card.source.include_in_proposals %}checked{% endif %}
-              onchange="this.form.requestSubmit()">
-            <span><strong>GitHub</strong><small>Imported account: {{ card.source.display_name }}. Tick to include your approved facts, or untick to exclude them.</small></span>
-          </label>
-        </form>
-        {% if card.source.include_in_proposals %}
-        <span class="pc-badge pc-badge--ready">Included in future proposals</span>
+        <div class="pc-choice-label">
+          <span><strong>GitHub</strong><small>Connected account: {{ card.source.display_name }}. Choose repositories or profile details to make them available for proposals.</small></span>
+        </div>
+        {% if card.source.selected_ids %}
+        <span class="pc-badge pc-badge--ready">{{ card.source.selected_ids|length }} items selected</span>
         {% else %}
-        <span class="pc-badge">Connected — approval needed</span>
+        <span class="pc-badge">Connected — choose what to use</span>
         {% endif %}
         <div class="pc-actions">
-          <a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Review imported facts</a>
+          <a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Choose GitHub repositories</a>
           {% if card.configured %}
           <a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_start' 'github' %}" data-pq-github-popup>Refresh from GitHub</a>
           {% endif %}
@@ -41,7 +35,7 @@
       {% elif card.configured %}
         <label class="pc-choice-label">
           <input type="checkbox" data-pq-source="github" data-pq-connect-href="{% url 'profile_connection_start' 'github' %}">
-          <span><strong>GitHub</strong><small>Import your public profile and repositories. Selecting GitHub opens GitHub's authorisation window.</small></span>
+          <span><strong>GitHub</strong><small>Import public repositories and basic profile details. Selecting GitHub opens its authorisation window.</small></span>
         </label>
         <span class="pc-badge pc-badge--ready">Ready to connect</span>
         <div class="pc-actions"><a class="pc-btn" data-pq-github-popup href="{% url 'profile_connection_start' 'github' %}">Connect GitHub</a></div>
@@ -75,7 +69,7 @@
     {% endif %}
     {% endfor %}
   </div>
-  <p class="pc-picker-note">You can select more than one source. Imported data is not used until you review and approve it; your manually entered information remains available. Connecting an account does not replace your ProposalQ login. Unticking “Write it myself” only hides the entry form on this screen; it never deletes or excludes previously saved manual information.</p>
+  <p class="pc-picker-note">You can select more than one source. Imported information is not used until you select and save it; your manually entered information remains available. Connecting an account does not replace your ProposalQ login. Unticking “Write it myself” only hides the entry form on this screen; it never deletes or excludes previously saved manual information.</p>
 </div>
 <script>
 (function () {

@@ -32,6 +32,9 @@ PROVIDERS = {
     },
 }
 
+MAX_GITHUB_REPOSITORY_PAGES = 10  # At most 1,000 public owned repositories per import.
+
+
 def ensure_enabled():
     if not getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False):
         raise Http404
@@ -70,24 +73,37 @@ def pkce_challenge(verifier):
     return base64.urlsafe_b64encode(hashed).rstrip(b"=").decode("ascii")
 
 def public_github_facts(account, repos):
+    """Import public profile basics and one user-selectable record per repository."""
     result = []
     if account.get("name"):
-        result.append({"id": "name", "text": "GitHub profile name: " + clean(account["name"])})
+        result.append({"id": "name", "kind": "profile", "title": "GitHub profile name",
+                       "text": "GitHub profile name: " + clean(account["name"])})
     if account.get("bio"):
-        result.append({"id": "bio", "text": "GitHub self-described biography: " + clean(account["bio"])})
+        result.append({"id": "bio", "kind": "profile", "title": "GitHub biography",
+                       "text": "GitHub self-described biography: " + clean(account["bio"])})
     for repository in repos:
-        if len(result) >= 12:
-            break
         if not isinstance(repository, dict) or repository.get("private") is not False:
             continue
         name = clean(repository.get("full_name"), 130)
-        if name:
-            result.append({
-                "id": "repo:" + str(repository.get("id") or name),
-                "text": "Public repository " + name + "; language: " + clean(repository.get("language"), 50)
-                        + "; description: " + clean(repository.get("description"), 170)
-                        + ". Repository presence does not prove individual authorship.",
-            })
+        if not name:
+            continue
+        language = clean(repository.get("language"), 50)
+        description = clean(repository.get("description"), 170)
+        # Only link to GitHub itself. Provider data is not an arbitrary-link source.
+        url = clean(repository.get("html_url"), 500)
+        if not url.startswith("https://github.com/") or url.split("/", 3)[2].lower() != "github.com":
+            url = "https://github.com/" + quote(name, safe="/._-")
+        result.append({
+            "id": "repo:" + str(repository.get("id") or name),
+            "kind": "repository",
+            "name": name,
+            "language": language,
+            "description": description,
+            "url": url,
+            "text": "Public repository " + name + "; language: " + language
+                    + "; description: " + description
+                    + ". Repository presence does not prove individual authorship.",
+        })
     return result
 
 def selected_profile_context(user):
@@ -178,9 +194,7 @@ def review_all(request):
             if not set(selected).issubset(allowed):
                 messages.error(request, "Some imported details could not be validated. Nothing was changed.")
                 return redirect("profile_connections_review_all")
-            choices[source.pk] = (selected, bool(
-                selected and request.POST.get("enable_" + source.provider) == "on"
-            ))
+            choices[source.pk] = (selected, bool(selected))
         with transaction.atomic():
             for source in sources:
                 selected, enabled = choices[source.pk]
@@ -287,12 +301,20 @@ def callback(request, provider):
             login = info.get("login")
             if not isinstance(login, str) or not login or len(login) > 80:
                 raise ValueError("GitHub account has no valid login")
-            repos = api_get("https://api.github.com/users/" + quote(login, safe="") + "/repos",
-                            token, params={
-                                "type": "owner", "per_page": 20, "sort": "pushed",
-                            })
-            if not isinstance(repos, list):
-                raise ValueError("Unexpected repository response")
+            # Fetch lightweight metadata in bounded pages, never source-code contents.
+            # OAuth tokens are discarded immediately after the one-time import.
+            repos = []
+            for page in range(1, MAX_GITHUB_REPOSITORY_PAGES + 1):
+                batch = api_get("https://api.github.com/users/" + quote(login, safe="") + "/repos",
+                                token, params={
+                                    "type": "owner", "per_page": 100,
+                                    "sort": "pushed", "page": page,
+                                })
+                if not isinstance(batch, list):
+                    raise ValueError("Unexpected repository response")
+                repos.extend(batch)
+                if len(batch) < 100:
+                    break
             facts = public_github_facts(info, repos)
             user_id = str(info["id"])
             display = clean(info.get("name") or info.get("login"), 255)
@@ -363,7 +385,7 @@ def review(request, provider):
             messages.error(request, "An invalid field was submitted.")
             return redirect("profile_connection_review", provider=provider)
         source.selected_ids = selected
-        source.include_in_proposals = bool(selected and request.POST.get("allow_proposals") == "on")
+        source.include_in_proposals = bool(selected)
         source.save(update_fields=["selected_ids", "include_in_proposals"])
         if source.include_in_proposals:
             # Allow a connected user to start without completing a lengthy profile.

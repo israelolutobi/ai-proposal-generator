@@ -87,7 +87,6 @@ class ConnectedProfileTests(TestCase):
         self.assertContains(page, "Choose all from GitHub")
         saved = self.client.post(url, {
             "selected_github": ["one", "two"],
-            "enable_github": "on",
         })
         self.assertRedirects(saved, url)
         source.refresh_from_db()
@@ -195,7 +194,7 @@ class ConnectedProfileTests(TestCase):
         self.assertNotIn("someone/secret", str(profile.facts))
         self.assertEqual(selected_profile_context(self.user), "")
         self.client.post(reverse("profile_connection_review", args=["github"]),
-                         {"selected_facts": ["bio"], "allow_proposals": "on"})
+                         {"selected_facts": ["bio"]})
         profile.refresh_from_db()
         self.assertTrue(profile.include_in_proposals)
         self.assertIn("Django APIs", selected_profile_context(self.user))
@@ -278,8 +277,8 @@ class ConnectedProfileTests(TestCase):
         self.assertContains(page, "Public Python Django project")
         self.assertContains(page, "LinkedIn member display name: Ada")
         response = self.client.post(reverse("profile_connections_review_all"), {
-            "selected_github": ["repo"], "enable_github": "on",
-            "selected_linkedin": ["name"], "enable_linkedin": "on",
+            "selected_github": ["repo"],
+            "selected_linkedin": ["name"],
         })
         self.assertRedirects(response, reverse("profile_connections"))
         github.refresh_from_db()
@@ -292,7 +291,7 @@ class ConnectedProfileTests(TestCase):
         self.assertIn("LinkedIn member display name", context)
         self.assertNotIn("Unrelated bio", context)
         self.client.post(reverse("profile_connections_review_all"), {
-            "selected_github": ["repo"], "enable_github": "on",
+            "selected_github": ["repo"],
         })
         linkedin.refresh_from_db()
         self.assertFalse(linkedin.include_in_proposals)
@@ -420,3 +419,92 @@ class ConnectedProfileTests(TestCase):
     @override_settings(PROFILE_CONNECTIONS_ENABLED=False)
     def test_disabled_flag_blocks_connections(self):
         self.assertEqual(self.client.get(reverse("profile_connections")).status_code, 404)
+
+    def test_library_selected_items_need_no_second_permission_checkbox(self):
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="101",
+            display_name="Owner", facts=[
+                {"id": "repo:1", "kind": "repository", "name": "owner/api",
+                 "description": "API service", "language": "Python",
+                 "url": "https://github.com/owner/api",
+                 "text": "Public repository owner/api; language: Python; description: API service."},
+            ],
+        )
+        url = reverse("profile_library")
+        page = self.client.get(url)
+        self.assertNotContains(page, 'name="enable_github"')
+        self.assertContains(page, "pc-repo-card")
+        self.assertContains(page, "View repository")
+        self.assertContains(page, 'data-pc-next-page')
+        self.client.post(url, {"selected_github": ["repo:1"]})
+        source.refresh_from_db()
+        self.assertEqual(source.selected_ids, ["repo:1"])
+        self.assertTrue(source.include_in_proposals)
+        self.assertIn("owner/api", selected_profile_context(self.user))
+        self.client.post(url, {})
+        source.refresh_from_db()
+        self.assertEqual(source.selected_ids, [])
+        self.assertFalse(source.include_in_proposals)
+        self.assertEqual(selected_profile_context(self.user), "")
+
+    def test_new_github_import_does_not_preselect_anything(self):
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="42",
+            display_name="Owner", facts=[
+                {"id": "repo:2", "kind": "repository", "name": "owner/new",
+                 "description": "", "language": "Python",
+                 "url": "https://github.com/owner/new", "text": "New repository"},
+            ],
+        )
+        url = reverse("profile_connection_review", args=["github"])
+        page = self.client.get(url)
+        self.assertContains(page, 'value="repo:2"')
+        self.assertNotContains(page, 'name="allow_proposals"')
+        self.assertNotContains(page, 'value="repo:2" checked')
+        self.client.post(url, {"selected_facts": ["repo:2"]})
+        source.refresh_from_db()
+        self.assertTrue(source.include_in_proposals)
+
+    def test_many_public_repositories_are_individual_structured_items(self):
+        repos = [
+            {"id": n, "private": False, "full_name": "owner/repo-" + str(n),
+             "description": "Sample project", "language": "Python"}
+            for n in range(1, 152)
+        ]
+        repos.append({"id": 999, "private": True, "full_name": "owner/private"})
+        facts = public_github_facts({"id": 42, "name": "Owner"}, repos)
+        repository_facts = [f for f in facts if f.get("kind") == "repository"]
+        self.assertEqual(len(repository_facts), 151)
+        self.assertEqual(repository_facts[0]["name"], "owner/repo-1")
+        self.assertEqual(repository_facts[0]["language"], "Python")
+        self.assertEqual(repository_facts[0]["url"], "https://github.com/owner/repo-1")
+        self.assertNotIn("owner/private", str(facts))
+
+    @patch("proposal_ai.profile_connections.requests.get")
+    @patch("proposal_ai.profile_connections.requests.post")
+    def test_github_oauth_fetches_more_than_first_20_repositories(self, post, get):
+        post.return_value = Mock(json=Mock(return_value={"access_token": "temporary-token"}))
+        page_one = [
+            {"id": n, "private": False, "full_name": "owner/repo-" + str(n),
+             "language": "Python", "description": "Sample"}
+            for n in range(1, 101)
+        ]
+        page_two = [
+            {"id": 101, "private": False, "full_name": "owner/last",
+             "language": "Python", "description": "Sample"}
+        ]
+        get.side_effect = [
+            Mock(json=Mock(return_value={"id": 42, "login": "owner", "name": "Owner"})),
+            Mock(json=Mock(return_value=page_one)),
+            Mock(json=Mock(return_value=page_two)),
+        ]
+        start = self.client.get(reverse("profile_connection_start", args=["github"]))
+        state = parse_qs(urlsplit(start.url).query)["state"][0]
+        self.client.get(reverse("profile_connection_callback", args=["github"]),
+                        {"state": state, "code": "test"})
+        source = ConnectedProfile.objects.get(user=self.user)
+        self.assertEqual(len([f for f in source.facts if f.get("kind") == "repository"]), 101)
+        self.assertFalse(source.include_in_proposals)
+        self.assertEqual(source.selected_ids, [])
+        self.assertEqual(get.call_args_list[1].kwargs["params"]["per_page"], 100)
+        self.assertEqual(get.call_args_list[2].kwargs["params"]["page"], 2)

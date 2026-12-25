@@ -10,7 +10,7 @@
 </head><body>
 {% include "partials/navbar.html" %}
 <main class="pc-page" id="profile-library">
-  <a class="pc-back" href="{% url 'profile_connections' %}">&larr; Add or manage information sources</a>
+  <a class="pc-back pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">&larr; Add or manage information sources</a>
   <section class="pc-intro">
     <p class="pc-kicker">Your private professional information</p>
     <h1>My Profile Library</h1>
@@ -18,7 +18,7 @@
     <div class="pc-stat-grid" aria-label="Your profile library summary">
       <div class="pc-stat"><strong>{{ experiences|length }}</strong><span>Manual experience records</span></div>
       <div class="pc-stat"><strong>{{ source_count }}</strong><span>Imported sources</span></div>
-      <div class="pc-stat"><strong>{{ approved_count }}</strong><span>Approved imported facts</span></div>
+      <div class="pc-stat"><strong>{{ approved_count }}</strong><span>Selected imported items</span></div>
     </div>
   </section>
 
@@ -54,7 +54,7 @@
   <section class="pc-intro">
     <p class="pc-kicker">Information from connected accounts</p>
     <h2>Choose what to include</h2>
-    <p>Keep everything, select individual items, or disable an entire source. An imported fact is not proof you personally completed a project; review accuracy before using it in a proposal.</p>
+    <p>Select the GitHub repositories and profile details you want ProposalQ to consider for future proposals, then save. Unselected information stays excluded; you can also exclude connected information for any individual proposal. Repository ownership alone does not prove personal authorship.</p>
     {% if sources %}
     <form method="post" action="{% url 'profile_library' %}" id="pc-library-form">
       {% csrf_token %}
@@ -62,25 +62,40 @@
         <section class="pc-panel pc-source-detail" data-pc-source>
           <h3>{{ source.get_provider_display }} <span class="pc-muted">— {{ source.display_name }}</span></h3>
           <p class="pc-muted">Last imported {{ source.imported_at|date:"j M Y, H:i" }}. {{ source.display_fact_count }} items available; {{ source.display_selected_count }} selected.</p>
-          <label class="pc-fact">
-            <input type="checkbox" name="enable_{{ source.provider }}" {% if source.include_in_proposals %}checked{% endif %}>
-            <span><strong>Allow ProposalQ to consider my selected {{ source.get_provider_display }} information in proposals.</strong> You may exclude it from individual proposals later.</span>
-          </label>
           <details class="pc-disclosure" open>
-            <summary>Review {{ source.get_provider_display }} imported items</summary>
+            <summary>Choose {{ source.get_provider_display }} items</summary>
             <div class="pc-actions">
               <button class="pc-btn pc-btn--outline" type="button" data-pc-select-all>Choose all from {{ source.get_provider_display }}</button>
               <button class="pc-btn pc-btn--outline" type="button" data-pc-select-none>Clear this source</button>
             </div>
             <label for="pc-search-{{ source.provider }}" class="pc-search-label">Find an imported item</label>
             <input id="pc-search-{{ source.provider }}" class="pc-library-search" type="search" placeholder="Filter visible items..." data-pc-filter>
-            <p class="pc-muted pc-filter-note">Filtering only changes what is visible. Save your selection below when finished.</p>
+            <p class="pc-muted pc-filter-note">Search and pages only change what is visible. Your selections stay selected across pages. Up to 1,000 public owned repositories are imported per connection.</p>
             {% for fact in source.facts %}
-              <label class="pc-fact" data-pc-fact>
-                <input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
-                <span>{{ fact.text }}</span>
-              </label>
+              {% if source.provider == "github" and fact.kind == "repository" %}
+                <div class="pc-fact pc-repo-card" data-pc-fact>
+                  <label class="pc-repo-choice">
+                    <input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
+                    <span class="pc-repo-details">
+                      <strong class="pc-repo-title">{{ fact.name }}</strong>
+                      {% if fact.description %}<span class="pc-repo-description">{{ fact.description }}</span>{% else %}<span class="pc-muted">No project description provided.</span>{% endif %}
+                      {% if fact.language %}<span class="pc-repo-language">{{ fact.language }}</span>{% endif %}
+                    </span>
+                  </label>
+                  {% if fact.url %}<a class="pc-repo-link" href="{{ fact.url }}" target="_blank" rel="noopener noreferrer" aria-label="View {{ fact.name }} on GitHub">View repository</a>{% endif %}
+                </div>
+              {% else %}
+                <label class="pc-fact" data-pc-fact>
+                  <input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
+                  <span>{% if fact.title %}<strong>{{ fact.title }}:</strong> {% endif %}{{ fact.text }}</span>
+                </label>
+              {% endif %}
             {% empty %}<p>No imported details are available from this source.</p>{% endfor %}
+            <nav class="pc-pagination" aria-label="{{ source.get_provider_display }} imported item pages">
+              <button type="button" class="pc-btn pc-btn--outline" data-pc-prev-page>Previous</button>
+              <span class="pc-muted" data-pc-list-status aria-live="polite"></span>
+              <button type="button" class="pc-btn pc-btn--outline" data-pc-next-page>Next</button>
+            </nav>
           </details>
         </section>
       {% endfor %}
@@ -111,18 +126,43 @@
 (function(){
   "use strict";
   document.querySelectorAll("[data-pc-source]").forEach(function(section){
+    var rows = Array.from(section.querySelectorAll("[data-pc-fact]"));
     var checkboxes = Array.from(section.querySelectorAll("[data-pc-fact] input[type=checkbox]"));
-    var allButton=section.querySelector("[data-pc-select-all]");
-    var noneButton=section.querySelector("[data-pc-select-none]");
-    var filter=section.querySelector("[data-pc-filter]");
-    if(allButton) allButton.addEventListener("click",function(){checkboxes.forEach(function(x){x.checked=true;});});
-    if(noneButton) noneButton.addEventListener("click",function(){checkboxes.forEach(function(x){x.checked=false;});});
-    if(filter) filter.addEventListener("input",function(){
-      var term=filter.value.trim().toLowerCase();
-      section.querySelectorAll("[data-pc-fact]").forEach(function(row){
-        row.hidden=term && row.textContent.toLowerCase().indexOf(term)===-1;
+    var allButton = section.querySelector("[data-pc-select-all]");
+    var noneButton = section.querySelector("[data-pc-select-none]");
+    var filter = section.querySelector("[data-pc-filter]");
+    var previous = section.querySelector("[data-pc-prev-page]");
+    var next = section.querySelector("[data-pc-next-page]");
+    var status = section.querySelector("[data-pc-list-status]");
+    var page = 1;
+    var pageSize = 20;
+    function render(){
+      var term = filter ? filter.value.trim().toLowerCase() : "";
+      var matching = rows.filter(function(row){
+        return !term || row.textContent.toLowerCase().indexOf(term) !== -1;
       });
+      var pages = Math.max(1, Math.ceil(matching.length / pageSize));
+      page = Math.max(1, Math.min(page, pages));
+      rows.forEach(function(row){ row.hidden = true; });
+      var first = (page - 1) * pageSize;
+      matching.slice(first, first + pageSize).forEach(function(row){ row.hidden = false; });
+      if (previous) previous.disabled = page === 1;
+      if (next) next.disabled = page === pages;
+      if (status) status.textContent = matching.length
+        ? "Showing " + (first + 1) + "–" + Math.min(first + pageSize, matching.length)
+          + " of " + matching.length + " (page " + page + "/" + pages + ")"
+        : "No matching items";
+    }
+    if(allButton) allButton.addEventListener("click",function(){
+      checkboxes.forEach(function(x){x.checked=true;});
     });
+    if(noneButton) noneButton.addEventListener("click",function(){
+      checkboxes.forEach(function(x){x.checked=false;});
+    });
+    if(filter) filter.addEventListener("input",function(){page=1;render();});
+    if(previous) previous.addEventListener("click",function(){page-=1;render();});
+    if(next) next.addEventListener("click",function(){page+=1;render();});
+    render();
   });
 })();
 </script></body></html>

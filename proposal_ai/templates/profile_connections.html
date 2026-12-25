@@ -6,27 +6,39 @@
 <link rel="stylesheet" href="{% static 'css/profile-connections.css' %}"></head><body>
 {% include "partials/navbar.html" %}
 <main class="pc-page">
-<a class="pc-back" href="{% if review %}{% url 'profile_connections' %}{% else %}{% url 'dashboard' %}{% endif %}">&larr; {% if review %}Back to profile sources{% else %}Return to generator{% endif %}</a>
+<a class="pc-back pc-btn pc-btn--outline" href="{% if review %}{% url 'profile_connections' %}{% else %}{% url 'dashboard' %}{% endif %}">&larr; {% if review %}Back to profile sources{% else %}Return to generator{% endif %}</a>
 {% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
 {% if review %}
   <section class="pc-intro">
     <p class="pc-kicker">Your information, your choice</p>
     <h1>Review {{ review.get_provider_display }} information</h1>
-    <p>These facts were imported from your connected account. Choose what ProposalQ may use. Public repositories do not independently prove individual authorship.</p>
+    <p>Choose the GitHub repositories or profile details you want available for proposals. Saving your selection approves those items; public repositories do not independently prove individual authorship.</p>
   </section>
   <section class="pc-panel">
     <form method="post">{% csrf_token %}
     <div class="pc-actions">
-      <button type="button" class="pc-btn pc-btn--outline" onclick="document.querySelectorAll('[name=selected_facts]').forEach(function(x){x.checked=true})">Select all imported facts</button>
+      <button type="button" class="pc-btn pc-btn--outline" onclick="document.querySelectorAll('[name=selected_facts]').forEach(function(x){x.checked=true})">Select all imported items</button>
       <button type="button" class="pc-btn pc-btn--outline" onclick="document.querySelectorAll('[name=selected_facts]').forEach(function(x){x.checked=false})">Clear selections</button>
     </div>
     {% for fact in review.facts %}
-      <label class="pc-fact"><input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids or not selected_ids %}checked{% endif %}><span>{{ fact.text }}</span></label>
+      {% if fact.kind == "repository" %}
+        <div class="pc-fact pc-repo-card">
+          <label class="pc-repo-choice">
+            <input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids %}checked{% endif %}>
+            <span class="pc-repo-details"><strong class="pc-repo-title">{{ fact.name }}</strong>
+              {% if fact.description %}<span class="pc-repo-description">{{ fact.description }}</span>{% endif %}
+              {% if fact.language %}<span class="pc-repo-language">{{ fact.language }}</span>{% endif %}
+            </span>
+          </label>
+          {% if fact.url %}<a class="pc-repo-link" href="{{ fact.url }}" target="_blank" rel="noopener noreferrer">View repository</a>{% endif %}
+        </div>
+      {% else %}
+        <label class="pc-fact"><input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids %}checked{% endif %}><span>{{ fact.text }}</span></label>
+      {% endif %}
     {% empty %}<p>No usable information was returned.</p>{% endfor %}
-    <label class="pc-fact"><input type="checkbox" name="allow_proposals" {% if review.include_in_proposals %}checked{% endif %}>
-    <span><strong>Allow ProposalQ to consider these selected facts for future proposals.</strong> You can disable them for an individual job later.</span></label>
+    <p class="pc-muted">Only selected and saved information can be considered in future proposals. You can exclude connected details for an individual proposal later.</p>
     <div class="pc-actions">
-      <button type="submit" class="pc-btn">Save approved facts</button>
+      <button type="submit" class="pc-btn">Save selected information</button>
       <a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">Review later</a>
     </div></form>
   </section>
@@ -40,10 +52,10 @@
   {% for card in cards %}
   {% if card.provider == 'github' and card.source %}
   <section class="pc-panel">
-    <h2>Imported GitHub information</h2>
-    <p>You can review, approve or delete imported facts without losing your manually entered profile.</p>
+    <h2>Imported GitHub repositories</h2>
+    <p>Choose repositories and optional profile details. You can change your selections or disconnect without losing manual information.</p>
     <div class="pc-actions">
-      <a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Choose GitHub facts</a>
+      <a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Choose GitHub repositories</a>
       {% if has_imports %}<a class="pc-btn pc-btn--outline" href="{% url 'profile_connections_review_all' %}">Review combined information</a>{% endif %}
       <form method="post" action="{% url 'profile_connection_disconnect' 'github' %}">{% csrf_token %}
       <button type="submit" class="pc-btn pc-btn--outline">Disconnect and delete imported facts</button></form>
