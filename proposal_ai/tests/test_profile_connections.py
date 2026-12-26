@@ -526,3 +526,56 @@ class ConnectedProfileTests(TestCase):
         self.assertContains(page, "Your Profile Library")
         self.assertContains(page, 'class="pc-btn pc-btn--outline"')
         self.assertContains(page, reverse("profile_connections"))
+
+    def test_github_library_has_independent_scroll_and_no_repeated_labels(self):
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="88",
+            display_name="Sample Coder", facts=[
+                {"id": "name", "kind": "profile", "title": "GitHub profile name",
+                 "text": "GitHub profile name: Sample Coder"},
+                {"id": "bio", "kind": "profile", "title": "GitHub biography",
+                 "text": "GitHub self-described biography: Builds Python APIs"},
+                {"id": "repo:88", "kind": "repository", "name": "coder/python-api",
+                 "description": "Sample backend", "language": "Python",
+                 "url": "https://github.com/coder/python-api",
+                 "text": "Public repository coder/python-api"},
+            ],
+        )
+        response = self.client.get(reverse("profile_library"))
+        self.assertContains(response, 'data-pc-scroll-list')
+        self.assertContains(response, 'class="pc-scroll-list"')
+        self.assertContains(response, 'data-pc-filter')
+        self.assertContains(response, 'data-pc-list-status')
+        self.assertContains(response, 'id="pc-library-form"')
+        self.assertContains(response, 'pc-repo-kind')
+        self.assertContains(response, 'GitHub repository')
+        self.assertContains(response, "GitHub profile name: Sample Coder", count=1)
+        self.assertContains(response, "GitHub self-described biography: Builds Python APIs", count=1)
+        self.assertNotContains(response, "GitHub biography: GitHub self-described biography:")
+        self.assertNotContains(response, "GitHub profile name: GitHub profile name:")
+        self.client.post(reverse("profile_library"), {"selected_github": ["repo:88", "bio"]})
+        source.refresh_from_db()
+        self.assertEqual(source.selected_ids, ["repo:88", "bio"])
+        self.assertTrue(source.include_in_proposals)
+        again = self.client.get(reverse("profile_library"))
+        self.assertContains(again, 'value="repo:88" checked')
+        self.assertContains(again, 'value="bio" checked')
+
+    def test_github_single_review_has_scroll_filter_and_clean_labels(self):
+        ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="7",
+            display_name="Sample", facts=[
+                {"id": "bio", "text": "GitHub self-described biography: Builds Django"},
+                {"id": "repo:7", "kind": "repository", "name": "coder/django-app",
+                 "url": "https://github.com/coder/django-app",
+                 "language": "Python", "description": "Web application",
+                 "text": "Public repository coder/django-app"},
+            ],
+        )
+        page = self.client.get(reverse("profile_connection_review", args=["github"]))
+        self.assertContains(page, 'data-pc-review-list')
+        self.assertContains(page, 'data-pc-review-filter')
+        self.assertContains(page, 'data-pc-review-item')
+        self.assertContains(page, 'GitHub repository')
+        self.assertContains(page, 'GitHub self-described biography: Builds Django', count=1)
+        self.assertNotContains(page, 'GitHub self-described biography: GitHub self-described biography:')

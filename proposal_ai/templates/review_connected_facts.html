@@ -76,12 +76,14 @@
             <label for="pc-search-{{ source.provider }}" class="pc-search-label">Find an imported item</label>
             <input id="pc-search-{{ source.provider }}" class="pc-library-search" type="search" placeholder="Filter visible items..." data-pc-filter>
             <p class="pc-muted pc-filter-note">Selections stay selected when you search or change pages.</p>
-            {% for fact in source.facts %}
+            <div class="pc-scroll-list" data-pc-scroll-list tabindex="0" role="region" aria-label="{{ source.get_provider_display }} imported information; scroll to browse">
+            {% for fact in source.display_facts %}
               {% if source.provider == "github" and fact.kind == "repository" %}
                 <div class="pc-fact pc-repo-card" data-pc-fact>
                   <label class="pc-repo-choice">
                     <input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
                     <span class="pc-repo-details">
+                      <span class="pc-repo-kind">{% include "partials/profile_icon.html" with icon="github" %} GitHub repository</span>
                       <strong class="pc-repo-title">{{ fact.name }}</strong>
                       {% if fact.description %}<span class="pc-repo-description">{{ fact.description }}</span>{% else %}<span class="pc-muted">No project description provided.</span>{% endif %}
                       {% if fact.language %}<span class="pc-repo-language">{{ fact.language }}</span>{% endif %}
@@ -92,10 +94,11 @@
               {% else %}
                 <label class="pc-fact" data-pc-fact>
                   <input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
-                  <span>{% if fact.title %}<strong>{{ fact.title }}:</strong> {% endif %}{{ fact.text }}</span>
+                  <span>{% if fact.display_label %}<strong>{{ fact.display_label }}:</strong> {{ fact.display_value }}{% else %}{{ fact.text }}{% endif %}</span>
                 </label>
               {% endif %}
             {% empty %}<p>No imported details are available from this source.</p>{% endfor %}
+            </div>
             <nav class="pc-pagination" aria-label="{{ source.get_provider_display }} imported item pages">
               <button type="button" class="pc-btn pc-btn--outline" data-pc-prev-page>Previous</button>
               <span class="pc-muted" data-pc-list-status aria-live="polite"></span>
@@ -139,6 +142,7 @@
     var previous = section.querySelector("[data-pc-prev-page]");
     var next = section.querySelector("[data-pc-next-page]");
     var status = section.querySelector("[data-pc-list-status]");
+    var scrollArea = section.querySelector("[data-pc-scroll-list]");
     var page = 1;
     var pageSize = 20;
     function render(){
@@ -157,6 +161,7 @@
         ? "Showing " + (first + 1) + "–" + Math.min(first + pageSize, matching.length)
           + " of " + matching.length + " (page " + page + "/" + pages + ")"
         : "No matching items";
+      if (scrollArea) scrollArea.scrollTop = 0;
     }
     if(allButton) allButton.addEventListener("click",function(){
       checkboxes.forEach(function(x){x.checked=true;});

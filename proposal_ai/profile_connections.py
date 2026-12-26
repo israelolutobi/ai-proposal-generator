@@ -173,6 +173,32 @@ def github_setup(request):
     })
 
 
+def presentation_facts(facts, provider):
+    """Prepare display-only labels without changing provider snapshots or consent."""
+    shown = []
+    for item in facts:
+        if not isinstance(item, dict):
+            continue
+        fact = dict(item)
+        if provider == "github" and fact.get("id") in ("name", "bio"):
+            label = ("GitHub profile name" if fact["id"] == "name"
+                     else "GitHub self-described biography")
+            value = fact.get("text") or ""
+            if not isinstance(value, str):
+                value = str(value)
+            # Existing records have the label embedded in text. Newer records
+            # also have a title, so adding both would display it twice.
+            for prefix in ("GitHub profile name: ", "GitHub self-described biography: ",
+                           "GitHub biography: "):
+                if value.startswith(prefix):
+                    value = value[len(prefix):]
+                    break
+            fact["display_label"] = label
+            fact["display_value"] = value
+        shown.append(fact)
+    return shown
+
+
 @login_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def review_all(request):
@@ -214,7 +240,8 @@ def review_all(request):
     experiences = list(WorkExperience.objects.filter(user=request.user).order_by("-created_at", "-pk"))
     for source in sources:
         # Presentation-only metadata. The source snapshots stay unchanged.
-        items = [item for item in source.facts if isinstance(item, dict)]
+        items = presentation_facts(source.facts, source.provider)
+        source.display_facts = items
         source.display_fact_count = len(items)
         source.display_selected_count = sum(1 for item in items if item.get("id") in source.selected_ids)
     return render(request, "review_connected_facts.html", {
@@ -396,6 +423,7 @@ def review(request, provider):
             )
         messages.success(request, "Your selected details have been saved in your Profile Library.")
         return redirect("profile_library")
+    source.display_facts = presentation_facts(source.facts, source.provider)
     return render(request, "profile_connections.html", {
         "review": source, "selected_ids": source.selected_ids, "cards": [],
     })
