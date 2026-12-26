@@ -1,0 +1,124 @@
+{# Account connection picker. Manual editing has a separate page. #}
+<div class="pc-source-picker" data-pq-source-picker>
+  <div class="pc-choice-grid" role="group" aria-label="Manage optional account connections">
+    {% for card in cards %}
+    {% if card.provider == "github" %}
+    <section class="pc-choice pc-choice--github pc-choice--featured">
+      {% if card.source %}
+        <div class="pc-choice-label pc-brand-heading">
+          {% include "partials/profile_icon.html" with icon="github" %}
+          <span><strong>GitHub</strong><small>Connected as {{ card.source.display_name }}. Select projects for proposals.</small></span>
+        </div>
+        {% if card.source.selected_ids %}
+        <span class="pc-badge pc-badge--ready">{{ card.source.selected_ids|length }} items selected</span>
+        {% else %}
+        <span class="pc-badge">Connected — choose what to use</span>
+        {% endif %}
+        <div class="pc-actions">
+          <a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Choose GitHub repositories</a>
+          {% if card.configured %}
+          <a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_start' 'github' %}" data-pq-github-popup>Refresh from GitHub</a>
+          {% endif %}
+        </div>
+      {% elif card.configured %}
+        <div class="pc-choice-label pc-brand-heading">
+          {% include "partials/profile_icon.html" with icon="github" %}
+          <span><strong>GitHub</strong><small>Import your public repositories and profile basics.</small></span>
+        </div>
+        <span class="pc-badge pc-badge--ready">Ready to connect</span>
+        <div class="pc-actions"><a class="pc-btn" data-pq-github-popup href="{% url 'profile_connection_start' 'github' %}">Connect GitHub</a></div>
+      {% else %}
+        <div class="pc-choice-label pc-brand-heading">
+          {% include "partials/profile_icon.html" with icon="github" %}
+          <span><strong>GitHub</strong><small>Connection is not configured in this environment yet.</small></span>
+        </div>
+        <span class="pc-badge">Developer configuration pending</span>
+        {% if card.developer_setup %}
+          <div class="pc-actions"><a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_github_setup' %}">Activate GitHub for this test</a></div>
+        {% endif %}
+      {% endif %}
+    </section>
+    {% elif card.provider == "linkedin" %}
+    <section class="pc-choice pc-choice--upcoming">
+      <label class="pc-choice-label pc-choice-label--disabled">
+        <input type="checkbox" data-pq-source="linkedin" disabled>
+        <span><strong>LinkedIn</strong><small>Optional connection planned next. Only provider-approved details can be imported.</small></span>
+      </label>
+      <span class="pc-badge">Coming later</span>
+    </section>
+    {% elif card.provider == "upwork" %}
+    <section class="pc-choice pc-choice--upcoming">
+      <label class="pc-choice-label pc-choice-label--disabled">
+        <input type="checkbox" data-pq-source="upwork" disabled>
+        <span><strong>Upwork</strong><small>Optional import awaiting Upwork approval. Access cannot be offered yet.</small></span>
+      </label>
+      <span class="pc-badge">Awaiting Upwork approval</span>
+    </section>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <p class="pc-picker-note">Connecting GitHub is optional. Only the information you select and save can be used for proposals.</p>
+</div>
+<script>
+(function () {
+  "use strict";
+  function refreshConnection(confirmed) {
+    if (confirmed) {
+      window.location.assign("/connections/library/");
+    } else {
+      window.location.reload();
+    }
+  }
+  function launchGitHub(url) {
+    if (!url) return;
+    var sep = url.indexOf("?") < 0 ? "?" : "&";
+    var popup = window.open(url + sep + "popup=1", "proposalqGitHubAuthorization",
+      "popup=yes,width=620,height=740,scrollbars=yes,resizable=yes");
+    if (!popup) {
+      window.location.assign(url);
+      return;
+    }
+    try { popup.focus(); } catch (_) {}
+    var checks = 0;
+    var timer = window.setInterval(function () {
+      checks += 1;
+      try {
+        if (popup.closed) {
+          window.clearInterval(timer);
+          refreshConnection(false);
+        }
+      } catch (_) {}
+      if (checks > 360) window.clearInterval(timer);
+    }, 1000);
+  }
+  function installSourcePicker() {
+    document.querySelectorAll("[data-pq-source-picker]").forEach(function (picker) {
+    picker.querySelectorAll("[data-pq-github-popup]").forEach(function (link) {
+      link.addEventListener("click", function (event) {
+        event.preventDefault();
+        launchGitHub(link.href);
+      });
+    });
+    });
+  }
+  // Connection actions are separate from manual profile editing.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installSourcePicker);
+  } else {
+    installSourcePicker();
+  }
+  function acceptEvent(data) {
+    if (!data || data.type !== "proposalq:oauth-complete" ||
+        data.provider !== "github") return;
+    refreshConnection(true);
+  }
+  try {
+    var channel = new BroadcastChannel("proposalq-profile-connect");
+    channel.onmessage = function (event) { acceptEvent(event.data); };
+  } catch (_) {}
+  window.addEventListener("message", function (event) {
+    if (event.origin !== window.location.origin) return;
+    acceptEvent(event.data);
+  });
+})();
+</script>

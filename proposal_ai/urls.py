@@ -3,9 +3,19 @@ from django.views.generic import TemplateView
 from django.contrib.auth import views as auth_views
 from . import views
 from . import billing_views
+from . import profile_connections
 
 
 urlpatterns = [
+    path("connections/", profile_connections.index, name="profile_connections"),
+    path("connections/toggle/<str:provider>/", profile_connections.toggle_source, name="profile_connection_toggle"),
+    path("connections/setup/github/", profile_connections.github_setup, name="profile_connection_github_setup"),
+    path("connections/review-all/", profile_connections.review_all, name="profile_connections_review_all"),
+    path("connections/library/", profile_connections.review_all, name="profile_library"),
+    path("connections/connect/<str:provider>/", profile_connections.start, name="profile_connection_start"),
+    path("connections/callback/<str:provider>/", profile_connections.callback, name="profile_connection_callback"),
+    path("connections/review/<str:provider>/", profile_connections.review, name="profile_connection_review"),
+    path("connections/disconnect/<str:provider>/", profile_connections.disconnect, name="profile_connection_disconnect"),
     path("upwork-proposal-generator/", TemplateView.as_view(template_name="upwork_proposal_generator.html"), name="upwork_proposal_generator"),
     path("terms/", views.public_legal_page, {"page": "terms"}, name="terms"),
     path("privacy/", views.public_legal_page, {"page": "privacy"}, name="privacy"),

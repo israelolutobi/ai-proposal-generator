@@ -1,0 +1,178 @@
+{% load static %}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>My Profile Library | ProposalQ</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
+</head><body>
+{% include "partials/navbar.html" %}
+<main class="pc-page" id="profile-library">
+  <a class="pc-back pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">&larr; Add or manage information sources</a>
+  <section class="pc-intro">
+    <p class="pc-kicker">Your private professional information</p>
+    <h1>My Profile Library</h1>
+    <p>Your professional details and GitHub projects, organised in one place.</p>
+    <div class="pc-stat-grid" aria-label="Your profile library summary">
+      <div class="pc-stat"><strong>{{ experiences|length }}</strong><span>Manual experience records</span></div>
+      <div class="pc-stat"><strong>{{ source_count }}</strong><span>Imported sources</span></div>
+      <div class="pc-stat"><strong>{{ approved_count }}</strong><span>Selected imported items</span></div>
+    </div>
+  </section>
+
+  {% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
+
+  <section class="pc-panel" aria-label="Manually entered professional information">
+    <p class="pc-kicker">Added by you</p>
+    <h2>Manual information</h2>
+    <div class="pc-manual-grid">
+      <section class="pc-manual-card">
+        <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="user" %}<h3>About me</h3></div>
+        <p class="pc-muted">Your professional title, summary and skills.</p>
+        {% if profile %}
+          <strong>{{ profile.professional_title }}</strong>
+          {% if profile.profile_summary %}<p>{{ profile.profile_summary|truncatechars:180 }}</p>{% endif %}
+        {% else %}
+          <p>No personal details added yet.</p>
+        {% endif %}
+        <a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">{% if profile %}Edit my details{% else %}Add my details{% endif %}</a>
+      </section>
+      <section class="pc-manual-card">
+        <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="briefcase" %}<h3>Projects &amp; work experience</h3></div>
+        <p class="pc-muted">{{ experiences|length }} manual record{{ experiences|length|pluralize }}.</p>
+        {% for experience in experiences %}
+          <div class="pc-library-row">
+            <strong>{{ experience.job_title }}</strong>
+            {% if experience.company_or_project %}<p>{{ experience.company_or_project }}</p>{% endif %}
+            <a href="{% url 'edit_work_experience' experience.pk %}">Edit</a>
+          </div>
+        {% empty %}
+          <p>No experience added yet.</p>
+        {% endfor %}
+        <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add experience</a>
+      </section>
+    </div>
+  </section>
+
+  <section class="pc-intro">
+    <p class="pc-kicker">Connected accounts</p>
+    <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="github" %}<h2>GitHub projects</h2></div>
+    <p>Tick the repositories or profile details you want to use, then save.</p>
+    {% if sources %}
+    <form method="post" action="{% url 'profile_library' %}" id="pc-library-form">
+      {% csrf_token %}
+      {% for source in sources %}
+        <section class="pc-panel pc-source-detail" data-pc-source>
+          <div class="pc-section-title">{% if source.provider == "github" %}{% include "partials/profile_icon.html" with icon="github" %}{% endif %}<h3>{{ source.get_provider_display }} <span class="pc-muted">— {{ source.display_name }}</span></h3></div>
+          <p class="pc-muted">Last imported {{ source.imported_at|date:"j M Y, H:i" }}. {{ source.display_fact_count }} items available; {{ source.display_selected_count }} selected.</p>
+          <details class="pc-disclosure" open>
+            <summary>Choose {{ source.get_provider_display }} items</summary>
+            <div class="pc-actions">
+              <button class="pc-btn pc-btn--outline" type="button" data-pc-select-all>Choose all from {{ source.get_provider_display }}</button>
+              <button class="pc-btn pc-btn--outline" type="button" data-pc-select-none>Clear this source</button>
+            </div>
+            <label for="pc-search-{{ source.provider }}" class="pc-search-label">Find an imported item</label>
+            <input id="pc-search-{{ source.provider }}" class="pc-library-search" type="search" placeholder="Filter visible items..." data-pc-filter>
+            <p class="pc-muted pc-filter-note">Selections stay selected when you search or change pages.</p>
+            <div class="pc-scroll-list" data-pc-scroll-list tabindex="0" role="region" aria-label="{{ source.get_provider_display }} imported information; scroll to browse">
+            {% for fact in source.display_facts %}
+              {% if source.provider == "github" and fact.kind == "repository" %}
+                <div class="pc-fact pc-repo-card" data-pc-fact>
+                  <label class="pc-repo-choice">
+                    <input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
+                    <span class="pc-repo-details">
+                      <span class="pc-repo-kind">{% include "partials/profile_icon.html" with icon="github" %} GitHub repository</span>
+                      <strong class="pc-repo-title">{{ fact.name }}</strong>
+                      {% if fact.description %}<span class="pc-repo-description">{{ fact.description }}</span>{% else %}<span class="pc-muted">No project description provided.</span>{% endif %}
+                      {% if fact.language %}<span class="pc-repo-language">{{ fact.language }}</span>{% endif %}
+                    </span>
+                  </label>
+                  {% if fact.url %}<a class="pc-repo-link" href="{{ fact.url }}" target="_blank" rel="noopener noreferrer" aria-label="View {{ fact.name }} on GitHub">View repository</a>{% endif %}
+                </div>
+              {% else %}
+                <label class="pc-fact" data-pc-fact>
+                  <input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
+                  <span>{% if fact.display_label %}<strong>{{ fact.display_label }}:</strong> {{ fact.display_value }}{% else %}{{ fact.text }}{% endif %}</span>
+                </label>
+              {% endif %}
+            {% empty %}<p>No imported details are available from this source.</p>{% endfor %}
+            </div>
+            <nav class="pc-pagination" aria-label="{{ source.get_provider_display }} imported item pages">
+              <button type="button" class="pc-btn pc-btn--outline" data-pc-prev-page>Previous</button>
+              <span class="pc-muted" data-pc-list-status aria-live="polite"></span>
+              <button type="button" class="pc-btn pc-btn--outline" data-pc-next-page>Next</button>
+            </nav>
+          </details>
+        </section>
+      {% endfor %}
+      <div class="pc-actions">
+        <button class="pc-btn" type="submit">Save my Profile Library choices</button>
+        <a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">Add another source</a>
+      </div>
+    </form>
+    {% else %}
+      <div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connections' %}">Connect my first account</a></div>
+    {% endif %}
+  </section>
+
+  <section class="pc-panel">
+    <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h2>Your next step</h2></div>
+    <p>Add a source or start a proposal.</p>
+    <div class="pc-actions">
+      <a class="pc-btn" href="{% url 'profile_connections' %}">Add another information source</a>
+      <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Continue to proposal generator</a>
+    </div>
+    {% if active_context %}
+      <details class="pc-disclosure"><summary>Preview currently approved imported facts</summary>
+      <pre class="pc-code">{{ active_context }}</pre></details>
+    {% endif %}
+  </section>
+</main>
+<script>
+(function(){
+  "use strict";
+  document.querySelectorAll("[data-pc-source]").forEach(function(section){
+    var rows = Array.from(section.querySelectorAll("[data-pc-fact]"));
+    var checkboxes = Array.from(section.querySelectorAll("[data-pc-fact] input[type=checkbox]"));
+    var allButton = section.querySelector("[data-pc-select-all]");
+    var noneButton = section.querySelector("[data-pc-select-none]");
+    var filter = section.querySelector("[data-pc-filter]");
+    var previous = section.querySelector("[data-pc-prev-page]");
+    var next = section.querySelector("[data-pc-next-page]");
+    var status = section.querySelector("[data-pc-list-status]");
+    var scrollArea = section.querySelector("[data-pc-scroll-list]");
+    var page = 1;
+    var pageSize = 20;
+    function render(){
+      var term = filter ? filter.value.trim().toLowerCase() : "";
+      var matching = rows.filter(function(row){
+        return !term || row.textContent.toLowerCase().indexOf(term) !== -1;
+      });
+      var pages = Math.max(1, Math.ceil(matching.length / pageSize));
+      page = Math.max(1, Math.min(page, pages));
+      rows.forEach(function(row){ row.hidden = true; });
+      var first = (page - 1) * pageSize;
+      matching.slice(first, first + pageSize).forEach(function(row){ row.hidden = false; });
+      if (previous) previous.disabled = page === 1;
+      if (next) next.disabled = page === pages;
+      if (status) status.textContent = matching.length
+        ? "Showing " + (first + 1) + "–" + Math.min(first + pageSize, matching.length)
+          + " of " + matching.length + " (page " + page + "/" + pages + ")"
+        : "No matching items";
+      if (scrollArea) scrollArea.scrollTop = 0;
+    }
+    if(allButton) allButton.addEventListener("click",function(){
+      checkboxes.forEach(function(x){x.checked=true;});
+    });
+    if(noneButton) noneButton.addEventListener("click",function(){
+      checkboxes.forEach(function(x){x.checked=false;});
+    });
+    if(filter) filter.addEventListener("input",function(){page=1;render();});
+    if(previous) previous.addEventListener("click",function(){page-=1;render();});
+    if(next) next.addEventListener("click",function(){page+=1;render();});
+    render();
+  });
+})();
+</script></body></html>

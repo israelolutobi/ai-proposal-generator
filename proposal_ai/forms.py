@@ -170,6 +170,11 @@ class ExperienceSelectionField(forms.ModelMultipleChoiceField):
 
 
 class ProposalGenerationForm(JobConfirmationForm):
+    use_connected_facts = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Consider my selected connected profile information for this proposal",
+    )
     generation_mode = forms.ChoiceField(
         choices=(
             ("quick", "Quick"),

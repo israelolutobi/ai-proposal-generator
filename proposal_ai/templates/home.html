@@ -15,6 +15,7 @@
     >
     <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
 <link rel="stylesheet" href="{% static 'css/action-buttons.css' %}">
+<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
 
 
 <style>
@@ -123,6 +124,16 @@
     <!-- PENDING OUTCOME UPDATES -->
     <!-- ========================================================= -->
 
+    {% if profile_connections_enabled %}
+    <section class="pc-dashboard-entry" aria-label="Your professional profile">
+      <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h2>Your Profile Library</h2></div>
+      <p>Your own experience and selected GitHub projects, together in one place.</p>
+      <div class="pc-actions">
+        <a class="pc-btn" href="{% url 'profile_library' %}">Open Profile Library</a>
+        <a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">Manage connections</a>
+      </div>
+    </section>
+    {% endif %}
     {% if subscription_usage %}
     <div style="padding:16px 20px; border:1px solid #334155; border-radius:10px; margin-bottom:24px; background:#111c30;">
         <strong>{{ subscription_usage.plan }} plan</strong> · {{ subscription_usage.used }} / {{ subscription_usage.limit }} proposals this month

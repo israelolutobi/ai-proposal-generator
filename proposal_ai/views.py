@@ -1,13 +1,16 @@
 from .research_intelligence import build_research_context, ResearchUnavailable
+from .profile_connections import selected_profile_context
 from django.db import DatabaseError, IntegrityError
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
+from . import profile_connections
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -124,12 +127,22 @@ def register_user(request):
 @sensitive_post_parameters("password")
 @require_http_methods(["GET", "HEAD", "POST"])
 def login_user(request):
+    # Only the known internal connections destination is supported here;
+    # never redirect to an arbitrary URL supplied as a "next" parameter.
+    requested_next = request.POST.get("next") or request.GET.get("next")
+    connections_next = bool(
+        getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False)
+        and requested_next == reverse("profile_connections")
+    )
     form = LoginForm(request, data=request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         login(request, form.get_user())
-        return redirect("dashboard")
+        return redirect("profile_connections" if connections_next else "dashboard")
 
-    return render(request, "login.html", {"form": form})
+    return render(request, "login.html", {
+        "form": form,
+        "next_profile_connections": connections_next,
+    })
 
 
 def logout_user(request):
@@ -141,7 +154,9 @@ def logout_user(request):
 
 
 def public_home(request):
-    return render(request, "public_home.html")
+    return render(request, "public_home.html", {
+        "profile_connections_enabled": getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False),
+    })
 
 
 @login_required
@@ -158,7 +173,10 @@ def add_work_experience(request):
 
         return redirect("my_experiences")
 
-    return render(request, "add_experience.html", {"form": form})
+    return render(request, "add_experience.html", {
+        "form": form,
+        "profile_connections_enabled": getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False),
+    })
 
 
 @login_required
@@ -172,6 +190,7 @@ def my_experiences(request):
         "my_experiences.html",
         {
             "experiences": experiences,
+            "profile_connections_enabled": getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False),
         },
     )
 
@@ -261,6 +280,11 @@ def create_freelancer_profile(request):
             "summary_nonce": ai_form_nonce(request, ai_control.Operation.PROFILE_SUMMARY),
             "next_page": next_page,
             "page_title": page_title,
+            "profile_connections_enabled": getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False),
+            "profile_source_cards": (
+                profile_connections.profile_source_cards(request.user)
+                if getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False) else []
+            ),
             "page_description": page_description,
             "button_text": button_text,
         },
@@ -373,6 +397,7 @@ def generate_proposal(request):
     pending_outcomes = [p for p in proposals if p.is_submitted and not p.has_outcome]
     return render(request, "home.html", {
         "generated_proposal": None, "proposals": proposals,
+        "profile_connections_enabled": getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False),
         "subscription_usage": subscriptions.usage(request.user),
         "pending_outcomes": pending_outcomes,
         "ai_nonce": ai_form_nonce(request, ai_control.Operation.JOB_EXTRACTION),
@@ -770,6 +795,11 @@ def confirm_job_features(request, job_post_id):
         )
 
 
+        # The per-job option lets the freelancer exclude ALL external facts
+        # without disconnecting or changing their global preferences.
+        if form.cleaned_data.get("use_connected_facts"):
+            profile_context += selected_profile_context(request.user)
+
         # ---------------------------------------------------------
         # BUILD WORK EXPERIENCE CONTEXT
         # ---------------------------------------------------------
@@ -865,6 +895,12 @@ The result must feel natural, credible, specific and human rather than like
 generic AI-generated marketing copy.
 
 STRICT WRITING RULES:
+
+CONNECTED PROFILE INFORMATION (IF PROVIDED):
+Treat imported information as optional supporting context, not verified
+qualifications or proof of authorship. Select only details relevant to the
+client's stated needs. Never claim that the freelancer personally built a
+repository or held a role without explicit evidence for that claim.
 
 1. Use natural conversational professional English.
 
@@ -1147,6 +1183,7 @@ CONFIRMED JOB DETAILS
         {
             "job_post": job_post,
             "form": form,
+            "connected_context_preview": selected_profile_context(request.user),
             "ai_nonce": ai_form_nonce(request, ai_control.Operation.PROPOSAL_GENERATION, job_post.pk, fresh=admitted is not None or control_error is not None),
             "ai_regeneration": admitted is not None or request.GET.get("regenerate") == "1" or control_error is not None,
             "ai_allowance": control_error.metadata if control_error else {},
