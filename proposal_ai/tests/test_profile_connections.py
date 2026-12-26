@@ -41,9 +41,9 @@ class ConnectedProfileTests(TestCase):
         # Developer setup must NOT appear in customer onboarding.
         self.assertNotContains(page, reverse("profile_connection_github_setup"))
         self.assertContains(page, "Developer configuration pending")
-        self.assertContains(page, "Add my work experience")
-        self.assertContains(page, "mix and match")
-        self.assertContains(page, 'data-pq-source="github"')
+        self.assertContains(page, "Connect GitHub")
+        self.assertContains(page, 'data-pq-source="linkedin"')
+        self.assertContains(page, 'data-pq-source="upwork"')
         self.assertContains(page, "disabled")
         start = self.client.get(reverse("profile_connection_start", args=["github"]))
         self.assertRedirects(start, reverse("profile_connection_github_setup"))
@@ -114,18 +114,20 @@ class ConnectedProfileTests(TestCase):
         list_page = self.client.get(reverse("my_experiences"))
         self.assertContains(list_page, reverse("profile_library"))
 
-    def test_source_picker_onboarding_supports_multiple_choices(self):
+    def test_manual_editor_does_not_embed_external_connections(self):
         page = self.client.get(reverse("create_freelancer_profile"))
-        self.assertContains(page, "How would you like to build your profile?")
-        self.assertContains(page, 'data-pq-source="manual"')
-        self.assertContains(page, 'data-pq-source="github"')
-        self.assertContains(page, 'data-pq-source="linkedin"')
-        self.assertContains(page, 'data-pq-source="upwork"')
         self.assertContains(page, 'id="pq-profile-form"')
+        self.assertContains(page, "Back to Profile Library")
+        self.assertNotContains(page, 'data-pq-source-picker')
+        self.assertNotContains(page, "Connect GitHub")
+        sources = self.client.get(reverse("profile_connections"))
+        self.assertContains(sources, "Connected accounts")
+        self.assertContains(sources, 'data-pq-source="linkedin"')
+        self.assertContains(sources, 'data-pq-source="upwork"')
+        self.assertNotContains(sources, 'data-pq-source="manual"')
 
     def test_github_picker_goes_directly_to_authorisation_when_ready(self):
-        page = self.client.get(reverse("create_freelancer_profile"))
-        self.assertContains(page, 'data-pq-connect-href="/connections/connect/github/"')
+        page = self.client.get(reverse("profile_connections"))
         self.assertContains(page, 'data-pq-github-popup')
         self.assertContains(page, "GitHub")
         self.assertNotContains(page, "Developer configuration pending")
@@ -385,9 +387,10 @@ class ConnectedProfileTests(TestCase):
     def test_manual_profile_entry_is_available_alongside_connections(self):
         page = self.client.get(reverse("create_freelancer_profile"))
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "work together")
+        self.assertContains(page, "Edit your professional title")
         self.assertContains(page, 'id="pq-profile-form"')
-        self.assertContains(page, reverse("profile_connections"))
+        self.assertContains(page, reverse("profile_library"))
+        self.assertNotContains(page, "Connect GitHub")
 
     def test_combined_review_cannot_edit_other_account_imports(self):
         other = get_user_model().objects.create_user(username="external-owner", password="test-pass")
@@ -508,3 +511,17 @@ class ConnectedProfileTests(TestCase):
         self.assertEqual(source.selected_ids, [])
         self.assertEqual(get.call_args_list[1].kwargs["params"]["per_page"], 100)
         self.assertEqual(get.call_args_list[2].kwargs["params"]["page"], 2)
+
+    def test_profile_library_has_distinct_manual_actions(self):
+        page = self.client.get(reverse("profile_library"))
+        self.assertContains(page, "About me")
+        self.assertContains(page, "Projects &amp; work experience")
+        self.assertContains(page, reverse("create_freelancer_profile"))
+        self.assertContains(page, reverse("add_work_experience"))
+        self.assertContains(page, "pc-manual-grid")
+
+    def test_dashboard_has_styled_profile_buttons(self):
+        page = self.client.get(reverse("dashboard"))
+        self.assertContains(page, "Your Profile Library")
+        self.assertContains(page, 'class="pc-btn pc-btn--outline"')
+        self.assertContains(page, reverse("profile_connections"))

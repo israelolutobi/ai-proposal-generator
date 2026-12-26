@@ -14,7 +14,7 @@
   <section class="pc-intro">
     <p class="pc-kicker">Your private professional information</p>
     <h1>My Profile Library</h1>
-    <p>This is your growing collection of skills, projects and experience. Information from your accounts stays labelled by source and you choose what ProposalQ may use. You can add sources in any order and return whenever you like.</p>
+    <p>Your professional details and GitHub projects, organised in one place.</p>
     <div class="pc-stat-grid" aria-label="Your profile library summary">
       <div class="pc-stat"><strong>{{ experiences|length }}</strong><span>Manual experience records</span></div>
       <div class="pc-stat"><strong>{{ source_count }}</strong><span>Imported sources</span></div>
@@ -25,42 +25,47 @@
   {% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
 
   <section class="pc-panel" aria-label="Manually entered professional information">
-    <p class="pc-kicker">Information you entered</p>
-    <h2>My manual profile and experience</h2>
-    {% if profile %}
-      <div class="pc-library-row">
-        <strong>{{ profile.professional_title }}</strong>
-        {% if profile.profile_summary %}<p>{{ profile.profile_summary|truncatechars:450 }}</p>{% else %}<p>Optional profile summary not yet entered.</p>{% endif %}
-      </div>
-    {% else %}
-      <p>No manual profile saved yet. This is optional if you want to use approved imported facts first.</p>
-    {% endif %}
-    {% for experience in experiences %}
-      <div class="pc-library-row">
-        <strong>{{ experience.job_title }}</strong>
-        {% if experience.company_or_project %}<p>{{ experience.company_or_project }}</p>{% endif %}
-        <p>{{ experience.tasks|truncatechars:220 }}</p>
-        <a href="{% url 'edit_work_experience' experience.pk %}">Edit this record</a>
-      </div>
-    {% empty %}
-      <p>No manually entered experience records yet.</p>
-    {% endfor %}
-    <div class="pc-actions">
-      <a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">Add or edit manual profile</a>
-      <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add a project or work experience</a>
+    <p class="pc-kicker">Added by you</p>
+    <h2>Manual information</h2>
+    <div class="pc-manual-grid">
+      <section class="pc-manual-card">
+        <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="user" %}<h3>About me</h3></div>
+        <p class="pc-muted">Your professional title, summary and skills.</p>
+        {% if profile %}
+          <strong>{{ profile.professional_title }}</strong>
+          {% if profile.profile_summary %}<p>{{ profile.profile_summary|truncatechars:180 }}</p>{% endif %}
+        {% else %}
+          <p>No personal details added yet.</p>
+        {% endif %}
+        <a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">{% if profile %}Edit my details{% else %}Add my details{% endif %}</a>
+      </section>
+      <section class="pc-manual-card">
+        <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="briefcase" %}<h3>Projects &amp; work experience</h3></div>
+        <p class="pc-muted">{{ experiences|length }} manual record{{ experiences|length|pluralize }}.</p>
+        {% for experience in experiences %}
+          <div class="pc-library-row">
+            <strong>{{ experience.job_title }}</strong>
+            {% if experience.company_or_project %}<p>{{ experience.company_or_project }}</p>{% endif %}
+            <a href="{% url 'edit_work_experience' experience.pk %}">Edit</a>
+          </div>
+        {% empty %}
+          <p>No experience added yet.</p>
+        {% endfor %}
+        <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add experience</a>
+      </section>
     </div>
   </section>
 
   <section class="pc-intro">
-    <p class="pc-kicker">Information from connected accounts</p>
-    <h2>Choose what to include</h2>
-    <p>Select the GitHub repositories and profile details you want ProposalQ to consider for future proposals, then save. Unselected information stays excluded; you can also exclude connected information for any individual proposal. Repository ownership alone does not prove personal authorship.</p>
+    <p class="pc-kicker">Connected accounts</p>
+    <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="github" %}<h2>GitHub projects</h2></div>
+    <p>Tick the repositories or profile details you want to use, then save.</p>
     {% if sources %}
     <form method="post" action="{% url 'profile_library' %}" id="pc-library-form">
       {% csrf_token %}
       {% for source in sources %}
         <section class="pc-panel pc-source-detail" data-pc-source>
-          <h3>{{ source.get_provider_display }} <span class="pc-muted">— {{ source.display_name }}</span></h3>
+          <div class="pc-section-title">{% if source.provider == "github" %}{% include "partials/profile_icon.html" with icon="github" %}{% endif %}<h3>{{ source.get_provider_display }} <span class="pc-muted">— {{ source.display_name }}</span></h3></div>
           <p class="pc-muted">Last imported {{ source.imported_at|date:"j M Y, H:i" }}. {{ source.display_fact_count }} items available; {{ source.display_selected_count }} selected.</p>
           <details class="pc-disclosure" open>
             <summary>Choose {{ source.get_provider_display }} items</summary>
@@ -70,7 +75,7 @@
             </div>
             <label for="pc-search-{{ source.provider }}" class="pc-search-label">Find an imported item</label>
             <input id="pc-search-{{ source.provider }}" class="pc-library-search" type="search" placeholder="Filter visible items..." data-pc-filter>
-            <p class="pc-muted pc-filter-note">Search and pages only change what is visible. Your selections stay selected across pages. Up to 1,000 public owned repositories are imported per connection.</p>
+            <p class="pc-muted pc-filter-note">Selections stay selected when you search or change pages.</p>
             {% for fact in source.facts %}
               {% if source.provider == "github" and fact.kind == "repository" %}
                 <div class="pc-fact pc-repo-card" data-pc-fact>
@@ -110,8 +115,8 @@
   </section>
 
   <section class="pc-panel">
-    <h2>What would you like to do next?</h2>
-    <p>You can return to this library to add more professional information whenever you wish. Nothing forces you to complete all sources at once.</p>
+    <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h2>Your next step</h2></div>
+    <p>Add a source or start a proposal.</p>
     <div class="pc-actions">
       <a class="pc-btn" href="{% url 'profile_connections' %}">Add another information source</a>
       <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Continue to proposal generator</a>

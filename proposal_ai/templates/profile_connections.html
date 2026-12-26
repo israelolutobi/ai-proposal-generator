@@ -1,18 +1,18 @@
 {% load static %}
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Create your profile | ProposalQ</title>
+<meta name="robots" content="noindex,nofollow"><title>Connected accounts | ProposalQ</title>
 <link rel="stylesheet" href="{% static 'css/style.css' %}">
 <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
 <link rel="stylesheet" href="{% static 'css/profile-connections.css' %}"></head><body>
 {% include "partials/navbar.html" %}
 <main class="pc-page">
-<a class="pc-back pc-btn pc-btn--outline" href="{% if review %}{% url 'profile_connections' %}{% else %}{% url 'dashboard' %}{% endif %}">&larr; {% if review %}Back to profile sources{% else %}Return to generator{% endif %}</a>
+<a class="pc-back pc-btn pc-btn--outline" href="{% if review %}{% url 'profile_connections' %}{% else %}{% url 'dashboard' %}{% endif %}">&larr; {% if review %}Back to connections{% else %}Back to Dashboard{% endif %}</a>
 {% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
 {% if review %}
   <section class="pc-intro">
     <p class="pc-kicker">Your information, your choice</p>
     <h1>Review {{ review.get_provider_display }} information</h1>
-    <p>Choose the GitHub repositories or profile details you want available for proposals. Saving your selection approves those items; public repositories do not independently prove individual authorship.</p>
+    <p>Select the projects or profile details you want to use, then save.</p>
   </section>
   <section class="pc-panel">
     <form method="post">{% csrf_token %}
@@ -44,35 +44,24 @@
   </section>
 {% else %}
   <section class="pc-intro">
-    <p class="pc-kicker">Choose more than one if you like</p>
-    <h1>How would you like to build your profile?</h1>
-    <p>Connect a professional account to save time, type your experience yourself, or <strong>mix and match</strong>. GitHub can import public information once configured. You always control what ProposalQ can use.</p>
+    <p class="pc-kicker">Optional connections</p>
+    <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h1>Connected accounts</h1></div>
+    <p>Connect GitHub, then choose projects to use in proposals.</p>
     {% include "partials/profile_source_picker.html" %}
   </section>
-  {% for card in cards %}
-  {% if card.provider == 'github' and card.source %}
-  <section class="pc-panel">
-    <h2>Imported GitHub repositories</h2>
-    <p>Choose repositories and optional profile details. You can change your selections or disconnect without losing manual information.</p>
+  <section class="pc-panel pc-compact-panel">
+    <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h2>Profile Library</h2></div>
+    <p>Manage your selected projects and manual experience together.</p>
     <div class="pc-actions">
-      <a class="pc-btn" href="{% url 'profile_connection_review' 'github' %}">Choose GitHub repositories</a>
-      {% if has_imports %}<a class="pc-btn pc-btn--outline" href="{% url 'profile_connections_review_all' %}">Review combined information</a>{% endif %}
-      <form method="post" action="{% url 'profile_connection_disconnect' 'github' %}">{% csrf_token %}
-      <button type="submit" class="pc-btn pc-btn--outline">Disconnect and delete imported facts</button></form>
+      <a class="pc-btn" href="{% url 'profile_library' %}">Open Profile Library</a>
+      <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Back to Dashboard</a>
     </div>
+    {% for card in cards %}{% if card.provider == "github" and card.source %}
+      <form method="post" class="pc-disconnect-form" action="{% url 'profile_connection_disconnect' 'github' %}">{% csrf_token %}
+        <button type="submit" class="pc-disconnect-link">Disconnect GitHub and delete imported data</button>
+      </form>
+    {% endif %}{% endfor %}
   </section>
-  {% endif %}{% endfor %}
-  <section class="pc-panel">
-    <h2>Continue when you're ready</h2>
-    <p><strong>Your Profile Library</strong> keeps everything you've approved in one place, and you can add more accounts at any time.</p>
-    <div class="pc-actions"><a class="pc-btn" href="{% url 'profile_library' %}">Open my Profile Library</a></div>
-    <p>Manual and connected details can be combined. There is no requirement to connect an external account to use ProposalQ.</p>
-    <div class="pc-actions">
-      <a class="pc-btn" href="{% url 'create_freelancer_profile' %}">Add or edit manual details</a>
-      <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add more experience</a>
-      <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Continue to generator</a>
-    </div>
-    <p style="margin-top:18px;font-size:14px">Account imports are one-time snapshots. GitHub access tokens are discarded after import. Previously generated proposal text is not automatically changed if you later disconnect.</p>
-  </section>
+
 {% endif %}
 </main></body></html>

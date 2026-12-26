@@ -1,25 +1,13 @@
-{# Shared source picker: external providers are additive to the manual profile. #}
+{# Account connection picker. Manual editing has a separate page. #}
 <div class="pc-source-picker" data-pq-source-picker>
-  <div class="pc-choice-grid" role="group" aria-label="Choose how to create your profile">
-    <section class="pc-choice">
-      <label class="pc-choice-label">
-        <input type="checkbox" data-pq-source="manual" checked aria-controls="pq-profile-form">
-        <span><strong>Write it myself</strong><small>Add your own skills, work history and professional summary.</small></span>
-      </label>
-      <span class="pc-badge pc-badge--ready">Always available</span>
-      {% if not onboarding %}
-      <div class="pc-actions">
-        <a class="pc-btn pc-btn--outline" href="{% url 'create_freelancer_profile' %}">Edit my profile</a>
-        <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add my work experience</a>
-      </div>
-      {% endif %}
-    </section>
+  <div class="pc-choice-grid" role="group" aria-label="Manage optional account connections">
     {% for card in cards %}
     {% if card.provider == "github" %}
-    <section class="pc-choice pc-choice--github">
+    <section class="pc-choice pc-choice--github pc-choice--featured">
       {% if card.source %}
-        <div class="pc-choice-label">
-          <span><strong>GitHub</strong><small>Connected account: {{ card.source.display_name }}. Choose repositories or profile details to make them available for proposals.</small></span>
+        <div class="pc-choice-label pc-brand-heading">
+          {% include "partials/profile_icon.html" with icon="github" %}
+          <span><strong>GitHub</strong><small>Connected as {{ card.source.display_name }}. Select projects for proposals.</small></span>
         </div>
         {% if card.source.selected_ids %}
         <span class="pc-badge pc-badge--ready">{{ card.source.selected_ids|length }} items selected</span>
@@ -33,17 +21,17 @@
           {% endif %}
         </div>
       {% elif card.configured %}
-        <label class="pc-choice-label">
-          <input type="checkbox" data-pq-source="github" data-pq-connect-href="{% url 'profile_connection_start' 'github' %}">
-          <span><strong>GitHub</strong><small>Import public repositories and basic profile details. Selecting GitHub opens its authorisation window.</small></span>
-        </label>
+        <div class="pc-choice-label pc-brand-heading">
+          {% include "partials/profile_icon.html" with icon="github" %}
+          <span><strong>GitHub</strong><small>Import your public repositories and profile basics.</small></span>
+        </div>
         <span class="pc-badge pc-badge--ready">Ready to connect</span>
         <div class="pc-actions"><a class="pc-btn" data-pq-github-popup href="{% url 'profile_connection_start' 'github' %}">Connect GitHub</a></div>
       {% else %}
-        <label class="pc-choice-label pc-choice-label--disabled">
-          <input type="checkbox" data-pq-source="github" disabled>
-          <span><strong>GitHub</strong><small>GitHub connection is not available in this test environment yet.</small></span>
-        </label>
+        <div class="pc-choice-label pc-brand-heading">
+          {% include "partials/profile_icon.html" with icon="github" %}
+          <span><strong>GitHub</strong><small>Connection is not configured in this environment yet.</small></span>
+        </div>
         <span class="pc-badge">Developer configuration pending</span>
         {% if card.developer_setup %}
           <div class="pc-actions"><a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_github_setup' %}">Activate GitHub for this test</a></div>
@@ -69,40 +57,17 @@
     {% endif %}
     {% endfor %}
   </div>
-  <p class="pc-picker-note">You can select more than one source. Imported information is not used until you select and save it; your manually entered information remains available. Connecting an account does not replace your ProposalQ login. Unticking “Write it myself” only hides the entry form on this screen; it never deletes or excludes previously saved manual information.</p>
+  <p class="pc-picker-note">Connecting GitHub is optional. Only the information you select and save can be used for proposals.</p>
 </div>
 <script>
 (function () {
   "use strict";
-  function refreshWithoutLosingManualWork(confirmed) {
-    var manualForm = document.getElementById("pq-profile-form");
-    var dirty = manualForm && Array.from(manualForm.elements).some(function (field) {
-      if (!field || field.type === "hidden" || field.type === "submit" || field.type === "button") return false;
-      if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
-      if (field.tagName === "TEXTAREA" || field.tagName === "INPUT") return field.value !== field.defaultValue;
-      return false;
-    });
-    if (!dirty) {
-      if (confirmed) {
-        window.location.assign("/connections/library/");
-      } else {
-        window.location.reload();
-      }
-      return;
+  function refreshConnection(confirmed) {
+    if (confirmed) {
+      window.location.assign("/connections/library/");
+    } else {
+      window.location.reload();
     }
-    var picker = document.querySelector("[data-pq-source-picker]");
-    if (!picker) return;
-    var status = document.createElement("p");
-    status.setAttribute("role", "status");
-    status.className = "pc-msg";
-    status.textContent = confirmed
-      ? "GitHub information was imported. Your unsaved manual details are still here. Save them before reviewing the connected facts."
-      : "The GitHub window closed. Your unsaved manual details are preserved; you can review connected accounts after saving.";
-    var link = document.createElement("a");
-    link.href = "/connections/library/";
-    link.textContent = " Open Profile Library";
-    status.appendChild(link);
-    picker.appendChild(status);
   }
   function launchGitHub(url) {
     if (!url) return;
@@ -120,7 +85,7 @@
       try {
         if (popup.closed) {
           window.clearInterval(timer);
-          refreshWithoutLosingManualWork(false);
+          refreshConnection(false);
         }
       } catch (_) {}
       if (checks > 360) window.clearInterval(timer);
@@ -128,19 +93,6 @@
   }
   function installSourcePicker() {
     document.querySelectorAll("[data-pq-source-picker]").forEach(function (picker) {
-    var manual = picker.querySelector('[data-pq-source="manual"]');
-    var form = document.getElementById("pq-profile-form");
-    if (manual && form) {
-      manual.addEventListener("change", function () {
-        form.hidden = !manual.checked;
-      });
-    }
-    var connect = picker.querySelector("[data-pq-connect-href]");
-    if (connect) {
-      connect.addEventListener("change", function () {
-        if (connect.checked) launchGitHub(connect.getAttribute("data-pq-connect-href"));
-      });
-    }
     picker.querySelectorAll("[data-pq-github-popup]").forEach(function (link) {
       link.addEventListener("click", function (event) {
         event.preventDefault();
@@ -149,8 +101,7 @@
     });
     });
   }
-  // The source picker is included above the manual form in the HTML.
-  // Defer binding until that form exists.
+  // Connection actions are separate from manual profile editing.
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", installSourcePicker);
   } else {
@@ -159,7 +110,7 @@
   function acceptEvent(data) {
     if (!data || data.type !== "proposalq:oauth-complete" ||
         data.provider !== "github") return;
-    refreshWithoutLosingManualWork(true);
+    refreshConnection(true);
   }
   try {
     var channel = new BroadcastChannel("proposalq-profile-connect");
