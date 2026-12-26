@@ -116,17 +116,14 @@
             line-height:1.6;
             margin-bottom:35px;
         ">
-            {{ page_description }}
+            {% if profile_connections_enabled %}Edit your professional title, summary and skills. Work experience is added separately in your Profile Library.{% else %}{{ page_description }}{% endif %}
         </p>
 
 
         {% if profile_connections_enabled %}
-        <section style="padding:18px;border:1px solid #334155;background:#17243b;border-radius:12px;margin-bottom:26px">
-          <h2 style="margin-top:0;font-size:22px;">How would you like to build your profile?</h2>
-          <p style="color:#cbd5e1;line-height:1.6;">Choose one or more sources. Connect GitHub to import public details automatically, then add anything missing yourself. Your own profile and imported details work together.</p>
-          {% include "partials/profile_source_picker.html" with cards=profile_source_cards onboarding=True %}
-          <p style="margin:15px 0 0"><a href="{% url 'profile_library' %}" style="color:#93c5fd;font-weight:bold">View my saved Profile Library &rarr;</a></p>
-        </section>
+        <nav class="pc-manual-return" aria-label="Profile Library navigation">
+          <a class="pc-btn pc-btn--outline pc-manual-return-btn" href="{% url 'profile_library' %}">&larr; Back to Profile Library</a>
+        </nav>
         {% endif %}
 
         {% if form.errors %}

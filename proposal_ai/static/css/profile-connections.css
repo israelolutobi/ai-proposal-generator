@@ -81,3 +81,36 @@
 .pc-pagination .pc-btn:disabled{opacity:.45;cursor:not-allowed}
 .pc-pagination [data-pc-list-status]{font-size:13px}
 @media(max-width:600px){.pc-repo-card{flex-direction:column}.pc-repo-link{margin-left:31px}.pc-pagination{flex-direction:row}.pc-pagination .pc-btn{width:auto;flex:1 1 90px}.pc-pagination [data-pc-list-status]{order:-1;width:100%;text-align:center}}
+
+/* Shared visual hierarchy for manual/profile/connection navigation. */
+.pc-icon{width:28px;height:28px;min-width:28px;flex:none;color:#93c5fd}
+.pc-section-title{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.pc-section-title h1,.pc-section-title h2,.pc-section-title h3{margin:0}
+.pc-brand-heading .pc-icon{width:36px;height:36px;color:#f8fafc}
+.pc-brand-heading{min-height:0;align-items:center}
+.pc-brand-heading>span{flex:1}
+.pc-choice--featured{grid-column:1/-1;background:#15233b}
+.pc-choice--featured .pc-actions{margin:12px 0 0}
+.pc-compact-panel{padding:22px 26px}
+.pc-compact-panel p{margin-bottom:4px}
+.pc-manual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.pc-manual-card{display:flex;flex-direction:column;gap:9px;padding:22px;background:#17243b;border:1px solid #334155;border-radius:13px;min-width:0}
+.pc-manual-card h3{margin:0;color:#fff;font-size:18px;line-height:1.3}
+.pc-manual-card>p{margin:0;color:#cbd5e1;font-size:14px}
+.pc-manual-card>strong{color:#f8fafc}
+.pc-manual-card>.pc-btn{align-self:flex-start;margin-top:auto}
+.pc-manual-card .pc-library-row{font-size:14px;padding:8px 0}
+.pc-manual-return{margin:0 0 20px}
+.pc-manual-return .pc-btn{font-size:14px;background:#334155;border-color:#64748b;color:#f8fafc;padding:10px 15px}
+.pc-manual-return .pc-btn:hover{background:#475569;color:white}
+.pc-dashboard-entry{padding:22px;background:#111c30;border:1px solid #334155;border-radius:13px;margin-bottom:26px}
+.pc-dashboard-entry .pc-section-title h2{font-size:24px}
+.pc-dashboard-entry>p{color:#cbd5e1;line-height:1.5;margin:0}
+.pc-dashboard-entry .pc-actions{margin-top:16px}
+.pc-dashboard-entry .pc-btn{font-size:15px}
+@media(max-width:650px){
+  .pc-manual-grid{grid-template-columns:1fr}
+  .pc-manual-card{padding:18px}
+  .pc-manual-card>.pc-btn{align-self:stretch}
+  .pc-dashboard-entry{padding:18px}
+}

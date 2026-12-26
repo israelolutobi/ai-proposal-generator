@@ -15,6 +15,7 @@
     >
     <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
 <link rel="stylesheet" href="{% static 'css/action-buttons.css' %}">
+<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
 
 
 <style>
@@ -124,11 +125,13 @@
     <!-- ========================================================= -->
 
     {% if profile_connections_enabled %}
-    <section aria-label="Optional professional profiles" style="padding:20px;background:#111c30;border:1px solid #334155;border-radius:12px;margin-bottom:26px">
-        <h2 style="margin-top:0">Professional connections (optional)</h2>
-        <p style="color:#cbd5e1">Use GitHub or LinkedIn information you approve to personalise proposals. Upwork requires platform approval. Manual entry always remains available.</p>
-        <a href="{% url 'profile_library' %}" style="display:inline-block;padding:12px 17px;background:#2563eb;color:white;text-decoration:none;border-radius:8px;font-weight:bold">Open my Profile Library</a>
-        <a href="{% url 'profile_connections' %}" style="display:inline-block;margin:8px 0 0 12px;color:#93c5fd;font-weight:bold">Add another source</a>
+    <section class="pc-dashboard-entry" aria-label="Your professional profile">
+      <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h2>Your Profile Library</h2></div>
+      <p>Your own experience and selected GitHub projects, together in one place.</p>
+      <div class="pc-actions">
+        <a class="pc-btn" href="{% url 'profile_library' %}">Open Profile Library</a>
+        <a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">Manage connections</a>
+      </div>
     </section>
     {% endif %}
     {% if subscription_usage %}

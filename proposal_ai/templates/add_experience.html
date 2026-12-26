@@ -54,6 +54,7 @@
 </style>
 
     <link rel="stylesheet" href="{% static 'css/action-buttons.css' %}">
+    <link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
 </head>
 
 <body style="background-color:#0b1120; color:white; font-family:Arial; margin:0;">
@@ -69,11 +70,9 @@
     </p>
 
     {% if profile_connections_enabled %}
-    <p style="margin:-15px 0 26px;line-height:1.6;color:#cbd5e1">
-      Your saved experience is also available in your
-      <a style="color:#93c5fd;font-weight:700" href="{% url 'profile_library' %}">Profile Library</a>.
-      You can return there to connect GitHub or add another source at any time.
-    </p>
+    <nav class="pc-manual-return" aria-label="Profile Library navigation">
+      <a class="pc-btn pc-btn--outline pc-manual-return-btn" href="{% url 'profile_library' %}">&larr; Back to Profile Library</a>
+    </nav>
     {% endif %}
 
     {% if form.errors %}

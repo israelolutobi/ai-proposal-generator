@@ -90,6 +90,7 @@
 </style>
 
     <link rel="stylesheet" href="{% static 'css/action-buttons.css' %}">
+    <link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
 </head>
 
 <body style="background-color:#0b1120; color:white; font-family:Arial; margin:0;">
@@ -107,11 +108,9 @@
     </p>
 
     {% if profile_connections_enabled %}
-    <section style="padding:17px;border:1px solid #334155;background:#111c30;border-radius:12px;margin-bottom:22px">
-      <strong style="display:block;margin-bottom:7px">Want to add another information source?</strong>
-      <p style="color:#cbd5e1">Your manually saved experiences remain available. You can connect another approved source and choose its information without losing anything here.</p>
-      <a style="display:inline-block;color:#93c5fd;font-weight:700" href="{% url 'profile_library' %}">Open Profile Library &rarr;</a>
-    </section>
+    <nav class="pc-manual-return" aria-label="Profile Library navigation">
+      <a class="pc-btn pc-btn--outline pc-manual-return-btn" href="{% url 'profile_library' %}">&larr; Back to Profile Library</a>
+    </nav>
     {% endif %}
 
     {% for experience in experiences %}
