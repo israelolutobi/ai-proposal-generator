@@ -521,6 +521,7 @@ class ConnectedProfileTests(TestCase):
         self.assertContains(page, "pc-manual-grid")
 
     def test_dashboard_has_styled_profile_buttons(self):
+        FreelancerProfile.objects.create(user=self.user, professional_title="Test Freelancer")
         page = self.client.get(reverse("dashboard"))
         self.assertContains(page, "Your Profile Library")
         self.assertContains(page, 'class="pc-btn pc-btn--outline"')
