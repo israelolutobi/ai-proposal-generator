@@ -152,3 +152,15 @@
 .pc-page .pc-pagination[hidden],
 .pc-page .pc-filter-empty[hidden]{display:none!important}
 .pc-filter-empty{padding:12px 4px}
+
+/* Explicit two-step destructive action, visually distinct from navigation. */
+.pc-account-danger{border:1px solid #7f1d1d;border-radius:12px;padding:17px;margin-top:22px;background:#251b27}
+.pc-account-danger>p,.pc-disconnect-details p{color:#fecaca;font-size:14px;line-height:1.55}
+.pc-disconnect-details>summary{display:inline-flex;list-style:none;cursor:pointer}
+.pc-disconnect-details>summary::-webkit-details-marker{display:none}
+.pc-disconnect-details>form{border-top:1px solid #7f1d1d;margin-top:18px;padding-top:16px}
+.pc-page .pc-btn--danger-outline{background:transparent;color:#fecaca;border:1px solid #ef4444}
+.pc-page .pc-btn--danger-outline:hover{background:#471d29;color:#fff}
+.pc-page .pc-btn--danger{background:#b91c1c;border:1px solid #ef4444;color:#fff}
+.pc-page .pc-btn--danger:hover{background:#991b1b}
+.pc-page .pc-btn--danger:focus-visible,.pc-page .pc-btn--danger-outline:focus-visible{outline:3px solid #fecaca;outline-offset:3px}
