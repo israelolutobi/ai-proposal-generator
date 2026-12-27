@@ -406,3 +406,13 @@
         border-radius: 7px;
     }
 }
+
+/* Dashboard guidance for example opportunity, no automatic submission. */
+.pq-job-input-hint{color:#cbd5e1;font-size:14px;line-height:1.55;margin:10px 0}
+.pq-job-example-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 6px}
+.pq-example-button{border:1px solid #60a5fa;border-radius:8px;background:#1e293b;color:#dbeafe;
+padding:10px 14px;font-weight:700;font-size:14px;cursor:pointer}
+.pq-example-button:hover{background:#334155;color:#fff}
+.pq-example-button:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
+.pq-job-example-caption{font-size:12px;line-height:1.4;color:#94a3b8}
+@media(max-width:600px){.pq-job-example-actions{flex-direction:column;align-items:stretch}}
