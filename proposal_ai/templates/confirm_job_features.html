@@ -20,6 +20,14 @@
 <link rel="stylesheet" href="{% static 'css/action-buttons.css' %}">
 
     <style>
+        .pq-connected-repo-list {display:grid;gap:10px;margin:16px 0}
+        .pq-connected-repo {border:1px solid #334155;border-radius:10px;
+          padding:12px;background:#17243b;min-width:0;overflow-wrap:anywhere}
+        .pq-connected-repo strong {display:block;color:#f8fafc;font-size:15px}
+        .pq-connected-repo p {margin:5px 0;color:#cbd5e1;font-size:14px;line-height:1.45}
+        .pq-connected-repo .pq-repo-language {display:inline-block;font-size:12px;
+          border:1px solid #475569;border-radius:6px;padding:2px 7px;color:#bfdbfe}
+        .pq-connected-repo a {color:#93c5fd;font-size:13px}
         .pq-generation-choice:focus-within {
             outline: 3px solid #93c5fd;
             outline-offset: 3px;
@@ -808,20 +816,35 @@
             {% if connected_context_preview %}
             <fieldset style="border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:25px;color:#cbd5e1">
               <legend style="font-weight:bold;">Connected professional information (optional)</legend>
-              <p style="line-height:1.6">These are the details you previously approved from external accounts. ProposalQ can consider only relevant information; it must not assume these facts prove technical expertise.</p>
+              <p style="line-height:1.6">ProposalQ prioritises relevant projects from your saved GitHub selections using the current opportunity's title, skills and description. Only your approved details can be considered.</p>
+              {% if connected_repositories_preview %}
+              <div class="pq-connected-repo-list" aria-label="GitHub projects relevant to this opportunity">
+                {% for repo in connected_repositories_preview %}
+                <div class="pq-connected-repo">
+                  <strong>{{ repo.name }}</strong>
+                  {% if repo.description %}<p>{{ repo.description }}</p>{% endif %}
+                  {% if repo.language %}<span class="pq-repo-language">{{ repo.language }}</span>{% endif %}
+                  {% if repo.url %}<a href="{{ repo.url }}" target="_blank" rel="noopener noreferrer">View on GitHub</a>{% endif %}
+                </div>
+                {% endfor %}
+              </div>
+              <p style="font-size:13px">These projects matched this opportunity's saved requirements. Their presence does not prove personal authorship or expertise.</p>
+              {% else %}
+              <p style="font-size:13px">No selected repository matched this opportunity strongly enough for automatic inclusion. Other selected profile information may still be available.</p>
+              {% endif %}
               <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
                 <input type="checkbox" name="use_connected_facts" value="on"
                 {% if form.is_bound %}{% if form.use_connected_facts.value %}checked{% endif %}
                 {% else %}checked{% endif %}
                 style="margin-top:5px;width:20px;height:20px">
-                <span>Allow ProposalQ to consider my approved connected profile facts for <strong>this proposal</strong>.</span>
+                <span>Use these selected connected details for <strong>this proposal</strong>. Untick to exclude all connected information from this proposal.</span>
               </label>
               <details style="margin:15px 0">
-                <summary style="cursor:pointer;color:#93c5fd">Preview the information available to the generator</summary>
+                <summary style="cursor:pointer;color:#93c5fd">See the exact connected information available to the generator</summary>
                 <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1120;border-radius:9px;padding:14px;font-family:inherit;line-height:1.6">{{ connected_context_preview }}</pre>
               </details>
               <a href="{% url 'profile_connections_review_all' %}" style="color:#93c5fd">Review information across all connected accounts</a>
-              <p style="font-size:13px">Changing global selections opens another page; you can return to this opportunity afterward. Uncheck the box to exclude external information from this request.</p>
+              <p style="font-size:13px">This preview reflects the currently saved job details. If you edit the job fields above, the matching is recalculated when you generate. You can always untick the checkbox to exclude connected information.</p>
             </fieldset>
             {% endif %}
 

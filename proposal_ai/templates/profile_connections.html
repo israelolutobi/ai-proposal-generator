@@ -38,10 +38,19 @@
           {% if fact.url %}<a class="pc-repo-link" href="{{ fact.url }}" target="_blank" rel="noopener noreferrer">View repository</a>{% endif %}
         </div>
       {% else %}
-        <label class="pc-fact" data-pc-review-item><input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids %}checked{% endif %}><span>{% if fact.display_label %}<strong>{{ fact.display_label }}:</strong> {{ fact.display_value }}{% else %}{{ fact.text }}{% endif %}</span></label>
+        <label class="pc-fact pc-profile-fact" data-pc-review-item>
+          <input type="checkbox" name="selected_facts" value="{{ fact.id }}" {% if fact.id in selected_ids %}checked{% endif %}>
+          {% if fact.display_label %}
+            <span class="pc-profile-symbol">{% if fact.id == "bio" %}{% include "partials/profile_icon.html" with icon="file-text" %}{% else %}{% include "partials/profile_icon.html" with icon="user" %}{% endif %}</span>
+            <span class="pc-profile-content"><strong>{{ fact.display_label }}</strong><span>{{ fact.display_value }}</span></span>
+          {% else %}
+            <span class="pc-profile-content">{{ fact.text }}</span>
+          {% endif %}
+        </label>
       {% endif %}
     {% empty %}<p>No usable information was returned.</p>{% endfor %}
     </div>
+    <p class="pc-muted pc-filter-empty" data-pc-review-empty hidden>No matching items. Try another search.</p>
     <p class="pc-muted">Only selected and saved information can be considered in future proposals. You can exclude connected details for an individual proposal later.</p>
     <div class="pc-actions">
       <button type="submit" class="pc-btn">Save selected information</button>
@@ -57,9 +66,13 @@
     var list=document.querySelector("[data-pc-review-list]");
     filter.addEventListener("input",function(){
       var term=filter.value.trim().toLowerCase();
+      var visible=0;
       rows.forEach(function(row){
         row.hidden=Boolean(term && row.textContent.toLowerCase().indexOf(term)===-1);
+        if(!row.hidden) visible+=1;
       });
+      var empty=document.querySelector("[data-pc-review-empty]");
+      if(empty) empty.hidden=visible!==0;
       if(list)list.scrollTop=0;
     });
   })();

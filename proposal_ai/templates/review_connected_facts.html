@@ -92,13 +92,19 @@
                   {% if fact.url %}<a class="pc-repo-link" href="{{ fact.url }}" target="_blank" rel="noopener noreferrer" aria-label="View {{ fact.name }} on GitHub">View repository</a>{% endif %}
                 </div>
               {% else %}
-                <label class="pc-fact" data-pc-fact>
+                <label class="pc-fact pc-profile-fact" data-pc-fact>
                   <input type="checkbox" name="selected_{{ source.provider }}" value="{{ fact.id }}" {% if fact.id in source.selected_ids %}checked{% endif %}>
-                  <span>{% if fact.display_label %}<strong>{{ fact.display_label }}:</strong> {{ fact.display_value }}{% else %}{{ fact.text }}{% endif %}</span>
+                  {% if fact.display_label %}
+                    <span class="pc-profile-symbol">{% if fact.id == "bio" %}{% include "partials/profile_icon.html" with icon="file-text" %}{% else %}{% include "partials/profile_icon.html" with icon="user" %}{% endif %}</span>
+                    <span class="pc-profile-content"><strong>{{ fact.display_label }}</strong><span>{{ fact.display_value }}</span></span>
+                  {% else %}
+                    <span class="pc-profile-content">{{ fact.text }}</span>
+                  {% endif %}
                 </label>
               {% endif %}
             {% empty %}<p>No imported details are available from this source.</p>{% endfor %}
             </div>
+            <p class="pc-muted pc-filter-empty" data-pc-empty hidden>No matching items. Try a different search.</p>
             <nav class="pc-pagination" aria-label="{{ source.get_provider_display }} imported item pages">
               <button type="button" class="pc-btn pc-btn--outline" data-pc-prev-page>Previous</button>
               <span class="pc-muted" data-pc-list-status aria-live="polite"></span>
@@ -157,6 +163,10 @@
       matching.slice(first, first + pageSize).forEach(function(row){ row.hidden = false; });
       if (previous) previous.disabled = page === 1;
       if (next) next.disabled = page === pages;
+      var pagination = section.querySelector(".pc-pagination");
+      if (pagination) pagination.hidden = pages <= 1;
+      var empty = section.querySelector("[data-pc-empty]");
+      if (empty) empty.hidden = matching.length !== 0;
       if (status) status.textContent = matching.length
         ? "Showing " + (first + 1) + "–" + Math.min(first + pageSize, matching.length)
           + " of " + matching.length + " (page " + page + "/" + pages + ")"
