@@ -4,18 +4,26 @@
     <a href="{% url 'dashboard' %}" class="pq-public-brand" aria-label="ProposalQ home"><img src="{% static 'images/proposallogo.png' %}" alt="" width="48" height="48"><span class="pq-public-brand-name">Proposal<span>Q</span></span></a>
     <nav class="pq-public-desktop-nav" aria-label="Account navigation">
             <a href="{% url 'dashboard' %}">Dashboard</a>
-            <a href="{% url 'my_experiences' %}">My Experience</a>
+            {% if profile_connections_enabled %}
+            <a href="{% url 'profile_library' %}">Profile</a>
+            {% else %}
             <a href="{% url 'create_freelancer_profile' %}">Profile</a>
+            <a href="{% url 'my_experiences' %}">My Experience</a>
+            {% endif %}
             <a href="{% url 'pricing' %}">Pricing &amp; billing</a>
-            <a href="{% url 'password_change' %}">Change password</a>
+            <a href="{% url 'account_settings' %}">Settings</a>
             <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="pq-auth-logout">Logout</button></form>
     </nav>
     <details class="pq-public-mobile-menu"><summary aria-label="Toggle account navigation menu"><span class="pq-public-menu-label">Menu</span><span class="pq-public-menu-icon" aria-hidden="true"><span></span><span></span><span></span></span></summary><nav aria-label="Mobile account navigation">
             <a href="{% url 'dashboard' %}">Dashboard</a>
-            <a href="{% url 'my_experiences' %}">My Experience</a>
+            {% if profile_connections_enabled %}
+            <a href="{% url 'profile_library' %}">Profile</a>
+            {% else %}
             <a href="{% url 'create_freelancer_profile' %}">Profile</a>
+            <a href="{% url 'my_experiences' %}">My Experience</a>
+            {% endif %}
             <a href="{% url 'pricing' %}">Pricing &amp; billing</a>
-            <a href="{% url 'password_change' %}">Change password</a>
+            <a href="{% url 'account_settings' %}">Settings</a>
             <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="pq-auth-logout">Logout</button></form>
     </nav></details>
   </div>
