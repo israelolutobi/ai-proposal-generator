@@ -5,7 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from proposal_ai.models import ConnectedProfile, FreelancerProfile, JobPost, WorkExperience
 from proposal_ai.forms import ProposalGenerationForm
-from proposal_ai.profile_connections import pkce_challenge, public_github_facts, selected_profile_context
+from proposal_ai.profile_connections import pkce_challenge, public_github_facts, selected_profile_context, selected_profile_evidence
 
 @override_settings(PROFILE_CONNECTIONS_ENABLED=True,
                    GITHUB_OAUTH_CLIENT_ID="test-client",
@@ -579,3 +579,132 @@ class ConnectedProfileTests(TestCase):
         self.assertContains(page, 'GitHub repository')
         self.assertContains(page, '<strong>GitHub self-described biography:</strong> Builds Django', count=1)
         self.assertNotContains(page, 'GitHub self-described biography: GitHub self-described biography:')
+
+    def test_relevance_prioritises_selected_project_matching_job_over_older_repos(self):
+        projects = [
+            {"id": "repo:1", "kind": "repository", "name": "coder/portfolio",
+             "description": "Personal CSS portfolio site", "language": "HTML",
+             "url": "https://github.com/coder/portfolio",
+             "text": "Public repository coder/portfolio; language: HTML; description: CSS site."},
+            {"id": "repo:2", "kind": "repository", "name": "coder/fastapi-task-workflow",
+             "description": "FastAPI REST API with PostgreSQL integration and authentication.",
+             "language": "Python", "url": "https://github.com/coder/fastapi-task-workflow",
+             "text": "Public repository coder/fastapi-task-workflow; language: Python; description: FastAPI REST API with PostgreSQL authentication."},
+            {"id": "repo:3", "kind": "repository", "name": "coder/django-project",
+             "description": "Django web application", "language": "Python",
+             "url": "https://github.com/coder/django-project",
+             "text": "Public repository coder/django-project; language: Python; description: Django web application."},
+        ]
+        ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="1", display_name="Coder",
+            facts=projects, selected_ids=["repo:1", "repo:2", "repo:3"],
+            include_in_proposals=True,
+        )
+        job = JobPost.objects.create(user=self.user, job_title="Python FastAPI REST API",
+                                     job_description="Build API authentication with PostgreSQL.",
+                                     skills_required="FastAPI, PostgreSQL, Python")
+        evidence = selected_profile_evidence(self.user, job)
+        self.assertEqual([r["name"] for r in evidence["repositories"]],
+                         ["coder/fastapi-task-workflow", "coder/django-project"])
+        self.assertIn("fastapi-task-workflow", evidence["context"])
+        self.assertNotIn("coder/portfolio", evidence["context"])
+        self.assertEqual(evidence["context"], selected_profile_context(self.user, job))
+
+    def test_unselected_or_unrelated_projects_never_enter_job_context(self):
+        projects = [
+            {"id": "repo:1", "kind": "repository", "name": "coder/fastapi",
+             "description": "FastAPI Python backend", "language": "Python",
+             "text": "Private fact: FastAPI Python backend"},
+            {"id": "repo:2", "kind": "repository", "name": "coder/css-site",
+             "description": "CSS portfolio", "language": "HTML",
+             "text": "Public repository coder/css-site; HTML CSS"},
+        ]
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="5", display_name="Coder",
+            facts=projects, selected_ids=["repo:2"], include_in_proposals=True,
+        )
+        job = JobPost.objects.create(user=self.user, job_title="FastAPI backend",
+                                     job_description="Python API development.",
+                                     skills_required="Python, FastAPI")
+        evidence = selected_profile_evidence(self.user, job)
+        self.assertEqual(evidence["context"], "")
+        self.assertEqual(evidence["repositories"], [])
+        source.selected_ids = ["repo:1"]
+        source.save(update_fields=["selected_ids"])
+        evidence = selected_profile_evidence(self.user, job)
+        self.assertEqual([r["name"] for r in evidence["repositories"]], ["coder/fastapi"])
+        source.include_in_proposals = False
+        source.save(update_fields=["include_in_proposals"])
+        self.assertEqual(selected_profile_context(self.user, job), "")
+
+    def test_profile_evidence_is_bounded_for_large_selected_github_account(self):
+        facts = [
+            {"id": "repo:" + str(n), "kind": "repository",
+             "name": "coder/python-fastapi-" + str(n), "language": "Python",
+             "description": "Python FastAPI API backend with authentication",
+             "text": "Public repository coder/python-fastapi-" + str(n)
+                     + "; language: Python; description: " + "API " * 80}
+            for n in range(150)
+        ]
+        ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="50", display_name="Coder",
+            facts=facts, selected_ids=[f["id"] for f in facts],
+            include_in_proposals=True,
+        )
+        job = JobPost.objects.create(user=self.user, job_title="FastAPI Python developer",
+                                     job_description="REST API", skills_required="FastAPI")
+        evidence = selected_profile_evidence(self.user, job)
+        self.assertGreater(len(evidence["repositories"]), 0)
+        self.assertLess(len(evidence["repositories"]), len(facts))
+        self.assertEqual(len(evidence["repositories"]),
+                         sum(1 for line in evidence["context"].splitlines()
+                             if line.startswith("- [GitHub]")))
+        rendered_lines = [line for line in evidence["context"].splitlines()
+                          if line.startswith("- [GitHub]")]
+        self.assertLessEqual(sum(len(line) + 1 for line in rendered_lines), 1700)
+
+    def test_opportunity_preview_shows_same_ranked_evidence_used_by_generation(self):
+        FreelancerProfile.objects.create(user=self.user, professional_title="Freelancer")
+        ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="33", display_name="Coder",
+            facts=[
+                {"id": "repo:1", "kind": "repository", "name": "coder/python-api",
+                 "description": "FastAPI backend", "language": "Python",
+                 "url": "https://github.com/coder/python-api",
+                 "text": "Public repository coder/python-api; language: Python; description: FastAPI backend"},
+                {"id": "repo:2", "kind": "repository", "name": "coder/website",
+                 "description": "CSS design", "language": "HTML",
+                 "url": "https://github.com/coder/website",
+                 "text": "Public repository coder/website; language: HTML; description: CSS design"},
+            ],
+            selected_ids=["repo:1", "repo:2"], include_in_proposals=True,
+        )
+        job = JobPost.objects.create(user=self.user, job_title="Python FastAPI API",
+                                     job_description="FastAPI REST API", skills_required="Python")
+        page = self.client.get(reverse("confirm_job_features", args=[job.pk]))
+        expected = selected_profile_evidence(self.user, job)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context["connected_context_preview"], expected["context"])
+        self.assertEqual(page.context["connected_repositories_preview"], expected["repositories"])
+        self.assertContains(page, "coder/python-api")
+        self.assertNotContains(page, "coder/website")
+        self.assertContains(page, 'name="use_connected_facts"')
+        with override_settings(PROFILE_CONNECTIONS_ENABLED=False):
+            self.assertEqual(selected_profile_evidence(self.user, job)["repositories"], [])
+            self.assertEqual(selected_profile_evidence(self.user, job)["context"], "")
+
+    def test_library_pagination_hidden_until_more_than_one_page(self):
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="67", display_name="Coder",
+            facts=[{"id": "bio", "text": "GitHub self-described biography: Python"}],
+        )
+        library = self.client.get(reverse("profile_library"))
+        self.assertContains(library, 'data-pc-empty')
+        self.assertContains(library, 'pagination.hidden = pages <= 1')
+        self.assertContains(library, "pc-profile-fact")
+        self.assertContains(library, "pc-profile-symbol")
+        self.assertContains(library, "data-pc-list-status")
+        self.assertContains(library, "Save my Profile Library choices")
+        detail = self.client.get(reverse("profile_connection_review", args=["github"]))
+        self.assertContains(detail, "pc-profile-fact")
+        self.assertContains(detail, 'data-pc-review-empty')

@@ -145,6 +145,7 @@ def _match_terms(value):
         # Hyphenated repository names contain useful independent terms.
         pieces = token.split("-")
         for piece in pieces:
+            piece = piece.strip(".")
             word = _MATCH_ALIASES.get(piece, piece)
             if len(word) > 1 and word not in _MATCH_STOPWORDS:
                 result.add(word)
