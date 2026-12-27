@@ -549,8 +549,8 @@ class ConnectedProfileTests(TestCase):
         self.assertContains(response, 'id="pc-library-form"')
         self.assertContains(response, 'pc-repo-kind')
         self.assertContains(response, 'GitHub repository')
-        self.assertContains(response, "<strong>GitHub profile name:</strong> Sample Coder", count=1)
-        self.assertContains(response, "<strong>GitHub self-described biography:</strong> Builds Python APIs", count=1)
+        self.assertContains(response, 'class="pc-profile-content"><strong>GitHub profile name</strong><span>Sample Coder</span>', count=1)
+        self.assertContains(response, 'class="pc-profile-content"><strong>GitHub self-described biography</strong><span>Builds Python APIs</span>', count=1)
         self.assertNotContains(response, "GitHub biography: GitHub self-described biography:")
         self.assertNotContains(response, "GitHub profile name: GitHub profile name:")
         self.client.post(reverse("profile_library"), {"selected_github": ["repo:88", "bio"]})
@@ -577,7 +577,7 @@ class ConnectedProfileTests(TestCase):
         self.assertContains(page, 'data-pc-review-filter')
         self.assertContains(page, 'data-pc-review-item')
         self.assertContains(page, 'GitHub repository')
-        self.assertContains(page, '<strong>GitHub self-described biography:</strong> Builds Django', count=1)
+        self.assertContains(page, 'class="pc-profile-content"><strong>GitHub self-described biography</strong><span>Builds Django</span>', count=1)
         self.assertNotContains(page, 'GitHub self-described biography: GitHub self-described biography:')
 
     def test_relevance_prioritises_selected_project_matching_job_over_older_repos(self):
