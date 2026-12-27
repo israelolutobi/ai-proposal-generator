@@ -92,9 +92,16 @@
       <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Back to Dashboard</a>
     </div>
     {% for card in cards %}{% if card.provider == "github" and card.source %}
-      <form method="post" class="pc-disconnect-form" action="{% url 'profile_connection_disconnect' 'github' %}">{% csrf_token %}
-        <button type="submit" class="pc-disconnect-link">Disconnect GitHub and delete imported data</button>
-      </form>
+      <div class="pc-account-danger" aria-label="GitHub connection removal">
+        <p>Disconnecting deletes your imported GitHub information and saved selections. Your manually entered profile and experience will be kept.</p>
+        <details class="pc-disconnect-details">
+          <summary class="pc-btn pc-btn--danger-outline">Disconnect GitHub</summary>
+          <form method="post" action="{% url 'profile_connection_disconnect' 'github' %}">{% csrf_token %}
+            <p>Are you sure? You can reconnect later, but you will need to reselect imported projects.</p>
+            <button type="submit" name="confirm_disconnect" value="delete" class="pc-btn pc-btn--danger">Yes, disconnect and delete imported data</button>
+          </form>
+        </details>
+      </div>
     {% endif %}{% endfor %}
   </section>
 
