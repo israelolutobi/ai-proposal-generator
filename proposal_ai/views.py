@@ -160,6 +160,13 @@ def public_home(request):
 
 
 @login_required
+@require_GET
+def account_settings(request):
+    """Account security entry point; existing password form is unchanged."""
+    return render(request, "account_settings.html")
+
+
+@login_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def add_work_experience(request):
     form = WorkExperienceForm(request.POST if request.method == "POST" else None)
