@@ -763,3 +763,58 @@ class ConnectedProfileTests(TestCase):
         library = self.client.get(reverse("profile_library"))
         self.assertContains(library, "Manage all experience")
         self.assertNotContains(library, "Preview currently approved imported facts")
+
+    @patch("proposal_ai.views.build_research_context", return_value=None)
+    @patch("proposal_ai.views.ai_control.succeed")
+    @patch("proposal_ai.views.ai_control.call_provider")
+    @patch("proposal_ai.views.ai_control.admit")
+    @patch("proposal_ai.views.services.generate_proposal")
+    def test_approved_github_evidence_reaches_generation_adapter_and_opt_out_excludes_it(
+        self, mock_generation, mock_admit, mock_dispatch, mock_succeed, _research,
+    ):
+        """No paid API calls; assert the exact application context passed to the adapter."""
+        FreelancerProfile.objects.create(
+            user=self.user, professional_title="Backend Developer",
+        )
+        ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="77",
+            display_name="Developer",
+            facts=[
+                {"id": "repo:api", "kind": "repository", "name": "dev/fastapi-api",
+                 "description": "FastAPI REST API authentication service",
+                 "language": "Python",
+                 "text": "Public repository dev/fastapi-api; language: Python; "
+                         "description: FastAPI REST API authentication service."},
+                {"id": "repo:site", "kind": "repository", "name": "dev/css-portfolio",
+                 "description": "CSS portfolio", "language": "HTML",
+                 "text": "Public repository dev/css-portfolio; language: HTML."},
+            ], selected_ids=["repo:api", "repo:site"], include_in_proposals=True,
+        )
+        job = JobPost.objects.create(user=self.user, platform="Upwork",
+                                     job_title="Python FastAPI REST API",
+                                     job_description="Develop API authentication in FastAPI.",
+                                     skills_required="Python, FastAPI")
+        mock_admit.return_value = Mock(replay=False, request=Mock())
+        mock_dispatch.side_effect = lambda row, fn, **kwargs: fn()
+        mock_generation.return_value = Mock(value="Test proposal draft")
+        mock_succeed.return_value = Mock(pk=123)
+        endpoint = reverse("confirm_job_features", args=[job.pk])
+        payload = {
+            "job_title": job.job_title,
+            "job_description": job.job_description,
+            "experience_selection_submitted": "1",
+            "generation_mode": "quick",
+            "use_connected_facts": "on",
+        }
+        first = self.client.post(endpoint, payload)
+        self.assertEqual(first.status_code, 302, getattr(first, "context", None))
+        self.assertTrue(mock_generation.called)
+        sent = mock_generation.call_args.args[1]
+        self.assertIn("dev/fastapi-api", sent)
+        self.assertNotIn("dev/css-portfolio", sent)
+        mock_generation.reset_mock()
+        second = self.client.post(endpoint, dict(payload, use_connected_facts=""))
+        self.assertEqual(second.status_code, 302)
+        self.assertTrue(mock_generation.called)
+        sent_opt_out = mock_generation.call_args.args[1]
+        self.assertNotIn("dev/fastapi-api", sent_opt_out)
