@@ -708,3 +708,58 @@ class ConnectedProfileTests(TestCase):
         detail = self.client.get(reverse("profile_connection_review", args=["github"]))
         self.assertContains(detail, "pc-profile-fact")
         self.assertContains(detail, 'data-pc-review-empty')
+
+    def test_settings_is_private_and_password_change_is_inside_settings(self):
+        page = self.client.get(reverse("account_settings"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Security")
+        self.assertContains(page, reverse("password_change"))
+        self.assertContains(page, "Back to Dashboard")
+        self.assertContains(page, "<h1>Settings</h1>")
+        self.assertNotContains(page, "My Experience</a>")
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("account_settings")).status_code, 302)
+        self.client.login(username="tester", password="test-pass")
+        with override_settings(PROFILE_CONNECTIONS_ENABLED=False):
+            fallback = self.client.get(reverse("account_settings"))
+            self.assertContains(fallback, reverse("create_freelancer_profile"))
+            self.assertContains(fallback, "My Experience")
+            self.assertNotContains(fallback, 'href="' + reverse("profile_library") + '"')
+
+    def test_github_disconnect_requires_explicit_confirmation_and_keeps_manual_profile(self):
+        FreelancerProfile.objects.create(
+            user=self.user, professional_title="Backend Developer",
+        )
+        source = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="42",
+            display_name="Developer", facts=[{"id":"repo:1", "text":"GitHub project"}],
+            selected_ids=["repo:1"], include_in_proposals=True,
+        )
+        url = reverse("profile_connection_disconnect", args=["github"])
+        response = self.client.get(reverse("profile_connections"))
+        self.assertContains(response, "Disconnect GitHub")
+        self.assertContains(response, 'name="confirm_disconnect"')
+        self.assertContains(response, "Yes, disconnect and delete imported data")
+        self.client.post(url, {})
+        self.assertTrue(ConnectedProfile.objects.filter(pk=source.pk).exists())
+        self.client.post(url, {"confirm_disconnect": "wrong"})
+        self.assertTrue(ConnectedProfile.objects.filter(pk=source.pk).exists())
+        self.client.post(url, {"confirm_disconnect": "delete"})
+        self.assertFalse(ConnectedProfile.objects.filter(pk=source.pk).exists())
+        self.assertEqual(FreelancerProfile.objects.get(user=self.user).professional_title,
+                         "Backend Developer")
+
+    def test_dashboard_guidance_example_and_library_no_debug_evidence(self):
+        FreelancerProfile.objects.create(
+            user=self.user, professional_title="Backend Developer",
+        )
+        dash = self.client.get(reverse("dashboard"))
+        self.assertContains(dash, 'id="pq-try-job-example"')
+        self.assertContains(dash, 'type="button" id="pq-try-job-example"')
+        self.assertContains(dash, "Python FastAPI Developer for Task Management API")
+        self.assertContains(dash, "Nothing is sent until you click Extract Opportunity Details.")
+        self.assertContains(dash, 'id="raw_job_text"')
+        self.assertContains(dash, 'href="' + reverse("profile_library") + '"')
+        library = self.client.get(reverse("profile_library"))
+        self.assertContains(library, "Manage all experience")
+        self.assertNotContains(library, "Preview currently approved imported facts")
