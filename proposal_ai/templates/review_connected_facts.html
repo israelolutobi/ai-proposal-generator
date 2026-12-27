@@ -51,7 +51,10 @@
         {% empty %}
           <p>No experience added yet.</p>
         {% endfor %}
-        <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add experience</a>
+        <div class="pc-actions">
+          <a class="pc-btn pc-btn--outline" href="{% url 'add_work_experience' %}">Add experience</a>
+          <a class="pc-btn pc-btn--outline" href="{% url 'my_experiences' %}">Manage all experience</a>
+        </div>
       </section>
     </div>
   </section>
@@ -130,10 +133,7 @@
       <a class="pc-btn" href="{% url 'profile_connections' %}">Add another information source</a>
       <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Continue to proposal generator</a>
     </div>
-    {% if active_context %}
-      <details class="pc-disclosure"><summary>Preview currently approved imported facts</summary>
-      <pre class="pc-code">{{ active_context }}</pre></details>
-    {% endif %}
+    {# Technical AI context is previewed during proposal confirmation, not in the library. #}
   </section>
 </main>
 <script>
