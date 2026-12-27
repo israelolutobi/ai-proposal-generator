@@ -1,5 +1,5 @@
 from .research_intelligence import build_research_context, ResearchUnavailable
-from .profile_connections import selected_profile_context
+from .profile_connections import selected_profile_context, selected_profile_evidence
 from django.db import DatabaseError, IntegrityError
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
@@ -728,6 +728,7 @@ def confirm_job_features(request, job_post_id):
     response_status = 200
     control_error = None
     admitted = None
+    connected_evidence = selected_profile_evidence(request.user, job_post)
     form = ProposalGenerationForm(
         request.POST if request.method == "POST" else None, instance=job_post,
         user=request.user, profile=profile,
@@ -742,6 +743,9 @@ def confirm_job_features(request, job_post_id):
             control_error = error
     if request.method == "POST" and form.is_valid():
         job_post = form.save(commit=False)
+        # Use the currently edited, confirmed job fields for both this
+        # generation request and any subsequently rendered preview.
+        connected_evidence = selected_profile_evidence(request.user, job_post)
 
         # ---------------------------------------------------------
         # DETERMINE PLATFORM-SPECIFIC APPLICATION TERMINOLOGY
@@ -798,7 +802,7 @@ def confirm_job_features(request, job_post_id):
         # The per-job option lets the freelancer exclude ALL external facts
         # without disconnecting or changing their global preferences.
         if form.cleaned_data.get("use_connected_facts"):
-            profile_context += selected_profile_context(request.user)
+            profile_context += connected_evidence["context"]
 
         # ---------------------------------------------------------
         # BUILD WORK EXPERIENCE CONTEXT
@@ -1183,7 +1187,9 @@ CONFIRMED JOB DETAILS
         {
             "job_post": job_post,
             "form": form,
-            "connected_context_preview": selected_profile_context(request.user),
+            "connected_context_preview": connected_evidence["context"],
+            "connected_repositories_preview": connected_evidence["repositories"],
+            "connected_profile_items_preview": connected_evidence["profile_items"],
             "ai_nonce": ai_form_nonce(request, ai_control.Operation.PROPOSAL_GENERATION, job_post.pk, fresh=admitted is not None or control_error is not None),
             "ai_regeneration": admitted is not None or request.GET.get("regenerate") == "1" or control_error is not None,
             "ai_allowance": control_error.metadata if control_error else {},

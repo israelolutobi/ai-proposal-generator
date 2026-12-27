@@ -1,6 +1,7 @@
 """Optional one-time OAuth imports. Store selected facts, never provider tokens."""
 import base64
 import hashlib
+import re
 import secrets
 from urllib.parse import urlencode, quote
 import requests
@@ -106,29 +107,144 @@ def public_github_facts(account, repos):
         })
     return result
 
-def selected_profile_context(user):
-    """Return only explicitly user-approved, bounded facts.
 
-    This supplies possible evidence to the model, not assertions of skill.
-    The generator must use only information relevant to the given job.
+# Deliberately small, explainable matching rules. Names, descriptions and the
+# primary language are the only evidence collected; no repository code is read.
+_MATCH_STOPWORDS = frozenset("""
+a an and are as at be by can for from have i in into is it my of on or our
+the their these this to use using we with you your need needs needed looking
+want wants help helps helping work working developer developers development
+software code coding repository repositories github freelance freelancer
+project projects application applications app apps tool tools solution solutions
+build building built create creating make making service services system systems
+experience experienced implement implementation job client clients
+""".split())
+_MATCH_ALIASES = {
+    "postgres": "postgresql", "postgresql": "postgresql",
+    "restful": "rest", "rest": "rest",
+    "node.js": "nodejs", "nodejs": "nodejs", "node": "nodejs",
+    "react.js": "react", "reactjs": "react", "react": "react",
+    "js": "javascript", "javascript": "javascript",
+    "ts": "typescript", "typescript": "typescript",
+    "fast-api": "fastapi", "fastapi": "fastapi",
+    "apis": "api", "api": "api",
+    "databases": "database", "database": "database",
+    "workflows": "workflow", "workflow": "workflow",
+    "tasks": "task", "task": "task",
+    "automation": "automation", "automations": "automation",
+}
+
+
+def _match_terms(value):
+    """Return meaningful, case-independent technical words."""
+    text = str(value or "")[:15000].lower()
+    raw = re.findall(r"[a-z][a-z0-9+#.]*(?:-[a-z0-9]+)*", text)
+    result = set()
+    for token in raw:
+        token = _MATCH_ALIASES.get(token, token)
+        # Hyphenated repository names contain useful independent terms.
+        pieces = token.split("-")
+        for piece in pieces:
+            word = _MATCH_ALIASES.get(piece, piece)
+            if len(word) > 1 and word not in _MATCH_STOPWORDS:
+                result.add(word)
+    return result
+
+
+def _job_relevance_terms(job):
+    if job is None:
+        return set(), set(), set()
+    return (_match_terms(getattr(job, "job_title", "")),
+            _match_terms(getattr(job, "skills_required", "")),
+            _match_terms(getattr(job, "job_description", "")))
+
+
+def _repository_relevance(item, job_terms):
+    title_terms, skills_terms, description_terms = job_terms
+    name = str(item.get("name") or "").rsplit("/", 1)[-1]
+    terms = (_match_terms(name) | _match_terms(item.get("description")) |
+             _match_terms(item.get("language")))
+    return sum((4 if term in title_terms else 0) +
+               (5 if term in skills_terms else 0) +
+               (1 if term in description_terms else 0)
+               for term in terms)
+
+
+def selected_profile_evidence(user, job=None):
+    """Return one bounded, user-approved evidence snapshot for preview and AI.
+
+    For a specific job: include only matching selected repositories, ordered
+    by simple keyword relevance. Generic profile facts remain optional context.
+    This is text matching, not proof of authorship or guaranteed suitability.
     """
+    empty = {"context": "", "repositories": [], "profile_items": []}
     if not getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False):
-        return ""
-    remaining = 1700
-    lines = []
-    for source in ConnectedProfile.objects.filter(user=user, include_in_proposals=True).order_by("provider"):
+        return empty
+
+    title_terms, skills_terms, desc_terms = _job_relevance_terms(job)
+    relevant_terms = (title_terms, skills_terms, desc_terms)
+    profiles = []
+    repositories = []
+    for source in ConnectedProfile.objects.filter(
+        user=user, include_in_proposals=True
+    ).order_by("provider"):
         selected = set(source.selected_ids)
         for item in source.facts:
             if not isinstance(item, dict) or item.get("id") not in selected:
                 continue
-            line = "- [" + source.get_provider_display() + "] " + clean(item.get("text"), 480)
-            if len(line) + 1 <= remaining:
-                lines.append(line)
-                remaining -= len(line) + 1
+            if item.get("kind") == "repository":
+                score = _repository_relevance(item, relevant_terms) if job is not None else 1
+                if score > 0:
+                    repositories.append((score, source.get_provider_display(), item))
+            else:
+                # Retain approved profile identity and legacy non-repo facts.
+                profiles.append((source.get_provider_display(), item))
+
+    if job is not None:
+        # Stable tie-breaking makes previews deterministic even for huge accounts.
+        repositories.sort(key=lambda entry: (-entry[0],
+                          str(entry[2].get("name") or "").lower(),
+                          str(entry[2].get("id") or "")))
+
+    remaining = 1700
+    lines = []
+    shown_profiles = []
+    shown_repositories = []
+    for source_label, item in profiles:
+        line = "- [" + source_label + "] " + clean(item.get("text"), 480)
+        if len(line) + 1 <= remaining:
+            lines.append(line)
+            remaining -= len(line) + 1
+            shown_profiles.append(item)
+    for score, source_label, item in repositories:
+        line = "- [" + source_label + "] " + clean(item.get("text"), 480)
+        if len(line) + 1 <= remaining:
+            lines.append(line)
+            remaining -= len(line) + 1
+            shown_repositories.append({
+                "name": clean(item.get("name"), 130),
+                "description": clean(item.get("description"), 170),
+                "language": clean(item.get("language"), 50),
+                "url": clean(item.get("url"), 500),
+                "id": item.get("id"),
+            })
+
     if not lines:
-        return ""
-    return ("\n\nUSER-REVIEWED CONNECTED PROFILE FACTS (NOT INDEPENDENT PROOF OF SKILLS OR AUTHORSHIP)\n"
-            + "\n".join(lines))
+        return empty
+    return {
+        "context": (
+            "\n\nUSER-REVIEWED CONNECTED PROFILE FACTS "
+            "(NOT INDEPENDENT PROOF OF SKILLS OR AUTHORSHIP)\n"
+            + "\n".join(lines)
+        ),
+        "repositories": shown_repositories,
+        "profile_items": shown_profiles,
+    }
+
+
+def selected_profile_context(user, job=None):
+    """Backwards-compatible context accessor, optionally tailored to a job."""
+    return selected_profile_evidence(user, job)["context"]
 
 @login_required
 @require_http_methods(["GET", "HEAD"])
