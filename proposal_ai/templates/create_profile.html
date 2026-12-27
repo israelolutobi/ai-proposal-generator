@@ -11,6 +11,7 @@
 
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
     <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+    <link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
 
 
 <style>
@@ -115,9 +116,15 @@
             line-height:1.6;
             margin-bottom:35px;
         ">
-            {{ page_description }}
+            {% if profile_connections_enabled %}Edit your professional title, summary and skills. Work experience is added separately in your Profile Library.{% else %}{{ page_description }}{% endif %}
         </p>
 
+
+        {% if profile_connections_enabled %}
+        <nav class="pc-manual-return" aria-label="Profile Library navigation">
+          <a class="pc-btn pc-btn--outline pc-manual-return-btn" href="{% url 'profile_library' %}">&larr; Back to Profile Library</a>
+        </nav>
+        {% endif %}
 
         {% if form.errors %}
             <div role="alert" style="color:#ef4444;">
@@ -128,7 +135,7 @@
             </div>
         {% endif %}
 
-        <form method="POST">
+        <form method="POST" id="pq-profile-form">
 
             {% csrf_token %}
             {% include "ai_request_identity.html" with ai_nonce=summary_nonce %}

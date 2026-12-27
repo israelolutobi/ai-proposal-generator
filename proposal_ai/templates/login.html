@@ -53,6 +53,9 @@
     <form method="POST">
 
         {% csrf_token %}
+        {% if next_profile_connections %}
+        <input type="hidden" name="next" value="{% url 'profile_connections' %}">
+        {% endif %}
 
         <label for="id_username">Username</label><br>
 

@@ -90,6 +90,7 @@
 </style>
 
     <link rel="stylesheet" href="{% static 'css/action-buttons.css' %}">
+    <link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
 </head>
 
 <body style="background-color:#0b1120; color:white; font-family:Arial; margin:0;">
@@ -105,6 +106,12 @@
     <p class="pq-standard-description" style="color:#cbd5e1; line-height:1.6; margin-bottom:35px;">
         Review, edit and manage your saved work experiences. These help ProposalQ choose the most relevant experience when generating proposals.
     </p>
+
+    {% if profile_connections_enabled %}
+    <nav class="pc-manual-return" aria-label="Profile Library navigation">
+      <a class="pc-btn pc-btn--outline pc-manual-return-btn" href="{% url 'profile_library' %}">&larr; Back to Profile Library</a>
+    </nav>
+    {% endif %}
 
     {% for experience in experiences %}
 

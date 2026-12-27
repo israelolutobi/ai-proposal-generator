@@ -1,0 +1,19 @@
+{% load static %}
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Settings | ProposalQ</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
+</head><body>
+{% include "partials/navbar.html" %}
+<main class="pc-page">
+  <a class="pc-back pc-btn pc-btn--outline" href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
+  <section class="pc-intro"><p class="pc-kicker">Your account</p><h1>Settings</h1>
+    <p>Manage your account security.</p>
+  </section>
+  <section class="pc-panel"><h2>Security</h2>
+    <p>Update the password you use to sign in to ProposalQ.</p>
+    <div class="pc-actions"><a class="pc-btn" href="{% url 'password_change' %}">Change password</a></div>
+  </section>
+</main></body></html>

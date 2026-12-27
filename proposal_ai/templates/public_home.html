@@ -61,6 +61,13 @@
                 </a>
             </div>
 
+            {% if profile_connections_enabled %}
+            <div style="margin-top:22px;color:#cbd5e1;">
+                <p>Optional professional connections: GitHub · LinkedIn · Upwork (approval pending)</p>
+                <a class="pq-button pq-button-secondary" href="{% url 'profile_connections' %}">Connect your professional accounts</a>
+                <p style="font-size:14px;">Manual entry remains available. Sign in to review and select imported information.</p>
+            </div>
+            {% endif %}
             {% if not registration_enabled and not user.is_authenticated %}
                 <p style="color:#a8b8d0;margin-top:20px;">
                     Beta registration is currently closed.

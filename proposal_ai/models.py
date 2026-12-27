@@ -700,3 +700,23 @@ class AccountRateLimit(models.Model):
 class RegisteredEmail(models.Model):
     email = models.CharField(max_length=254, primary_key=True)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+
+
+class ConnectedProfile(models.Model):
+    """Minimal source snapshot, never an OAuth token or verified credential."""
+    class Provider(models.TextChoices):
+        GITHUB = "github", "GitHub"
+        LINKEDIN = "linkedin", "LinkedIn"
+        UPWORK = "upwork", "Upwork"
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                             related_name="connected_profiles")
+    provider = models.CharField(max_length=20, choices=Provider.choices)
+    provider_user_id = models.CharField(max_length=255)
+    display_name = models.CharField(max_length=255)
+    facts = models.JSONField(default=list)
+    selected_ids = models.JSONField(default=list)
+    include_in_proposals = models.BooleanField(default=False)
+    imported_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "provider"],
+                                                name="pq_connected_profile_user_provider")]

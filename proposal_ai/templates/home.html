@@ -15,6 +15,7 @@
     >
     <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
 <link rel="stylesheet" href="{% static 'css/action-buttons.css' %}">
+<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
 
 
 <style>
@@ -123,6 +124,16 @@
     <!-- PENDING OUTCOME UPDATES -->
     <!-- ========================================================= -->
 
+    {% if profile_connections_enabled %}
+    <section class="pc-dashboard-entry" aria-label="Your professional profile">
+      <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h2>Your Profile Library</h2></div>
+      <p>Your own experience and selected GitHub projects, together in one place.</p>
+      <div class="pc-actions">
+        <a class="pc-btn" href="{% url 'profile_library' %}">Open Profile Library</a>
+        <a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">Manage connections</a>
+      </div>
+    </section>
+    {% endif %}
     {% if subscription_usage %}
     <div style="padding:16px 20px; border:1px solid #334155; border-radius:10px; margin-bottom:24px; background:#111c30;">
         <strong>{{ subscription_usage.plan }} plan</strong> · {{ subscription_usage.used }} / {{ subscription_usage.limit }} proposals this month
@@ -290,11 +301,17 @@
             </label>
 
 
+            <p class="pq-job-input-hint">Paste the full opportunity from Upwork or another platform. ProposalQ will extract the details for you to review.</p>
+            <div class="pq-job-example-actions">
+              <button type="button" id="pq-try-job-example" class="pq-example-button">Try an example job</button>
+              <span class="pq-job-example-caption">This fills the box only. Nothing is sent until you click Extract Opportunity Details.</span>
+            </div>
+
             <textarea
                 id="raw_job_text"
                 name="raw_job_text"
                 required
-                placeholder="Paste a Python/Django development brief, API project or automation job posting here..."
+                placeholder="Paste the client's full job post here, including project details, technologies and requirements..."
                 style="
                     box-sizing:border-box;
                     width:100%;
@@ -683,6 +700,28 @@ document.addEventListener(
             document.getElementById(
                 "extract-opportunity-form"
             );
+
+        const sampleTrigger = document.getElementById("pq-try-job-example");
+        const jobInput = document.getElementById("raw_job_text");
+        if (sampleTrigger && jobInput) {
+            sampleTrigger.addEventListener("click", function () {
+                if (jobInput.value.trim() && !window.confirm("Replace your current opportunity text with the example?")) {
+                    return;
+                }
+                jobInput.value =
+                    "Platform: Upwork\n"
+                    + "Job title: Python FastAPI Developer for Task Management API\n"
+                    + "We need a developer to build a REST API for a task management "
+                    + "application using Python, FastAPI and PostgreSQL. "
+                    + "The API should support user authentication, task creation, "
+                    + "status updates and clear API documentation. "
+                    + "Please describe relevant backend/API projects and your "
+                    + "approach to testing and delivery.\n"
+                    + "Skills: Python, FastAPI, REST API, PostgreSQL, authentication\n"
+                    + "Duration: 2-4 weeks. Budget: Fixed price, GBP 500-1,000.";
+                jobInput.focus();
+            });
+        }
 
         const extractionButton =
             document.getElementById(

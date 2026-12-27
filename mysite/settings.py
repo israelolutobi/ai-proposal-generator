@@ -31,6 +31,12 @@ globals().update(billing_configuration(os.environ, production=IS_PRODUCTION))
 globals().update(ai_configuration(os.environ, production=IS_PRODUCTION))
 REGISTRATION_ENABLED = boolean(os.environ, "REGISTRATION_ENABLED", not IS_PRODUCTION)
 AUTH_RATE_LIMIT_ENABLED = boolean(os.environ, "AUTH_RATE_LIMIT_ENABLED", True)
+# Experimental connections: enabled locally for prototype; always opt-in in production.
+PROFILE_CONNECTIONS_ENABLED = boolean(os.environ, "PROFILE_CONNECTIONS_ENABLED", not IS_PRODUCTION)
+GITHUB_OAUTH_CLIENT_ID = os.getenv("GITHUB_OAUTH_CLIENT_ID", "")
+GITHUB_OAUTH_CLIENT_SECRET = os.getenv("GITHUB_OAUTH_CLIENT_SECRET", "")
+LINKEDIN_CLIENT_ID = os.getenv("LINKEDIN_CLIENT_ID", "")
+LINKEDIN_CLIENT_SECRET = os.getenv("LINKEDIN_CLIENT_SECRET", "")
 
 # Explicit release approval required before production AI can be activated.
 PHASE_B_AI_APPROVED = boolean(os.environ, "PHASE_B_AI_APPROVED", False)
