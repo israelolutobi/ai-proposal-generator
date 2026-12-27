@@ -33,6 +33,7 @@ urlpatterns = [
     path("", views.public_home, name="public_home"),
 
     path("register/", views.register_user, name="register"),
+    path("settings/", views.account_settings, name="account_settings"),
 
     path("login/", views.login_user, name="login"),
 
