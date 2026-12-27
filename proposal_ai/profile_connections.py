@@ -367,7 +367,6 @@ def review_all(request):
         "experiences": experiences,
         "source_count": len(sources),
         "approved_count": sum(s.display_selected_count for s in sources if s.include_in_proposals),
-        "active_context": selected_profile_context(request.user),
     })
 
 
@@ -551,6 +550,12 @@ def disconnect(request, provider):
     ensure_enabled()
     if provider not in PROVIDERS:
         raise Http404
-    ConnectedProfile.objects.filter(user=request.user, provider=provider).delete()
-    messages.success(request, "Imported profile information deleted from ProposalQ.")
+    if request.POST.get("confirm_disconnect") != "delete":
+        messages.error(request, "Confirm the deletion before disconnecting the account.")
+        return redirect("profile_connections")
+    removed, _ = ConnectedProfile.objects.filter(user=request.user, provider=provider).delete()
+    if removed:
+        messages.success(request, "Connected account removed and imported information deleted.")
+    else:
+        messages.info(request, "There is no connected account to disconnect.")
     return redirect("profile_connections")
