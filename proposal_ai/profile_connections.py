@@ -1,6 +1,7 @@
 """Optional one-time OAuth imports. Store selected facts, never provider tokens."""
 import base64
 import hashlib
+import json
 import re
 import secrets
 from urllib.parse import urlencode, quote
@@ -312,7 +313,7 @@ def public_repository_details(repositories, depth):
             root = _github_public_read(url + "/contents")
             if root:
                 try:
-                    data = __import__("json").loads(root)
+                    data = json.loads(root)
                     if isinstance(data, list):
                         names = [
                             clean(entry.get("name"), 75)
