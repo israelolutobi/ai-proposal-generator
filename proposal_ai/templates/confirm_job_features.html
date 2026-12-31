@@ -813,38 +813,69 @@
             <!-- ACTIONS -->
             <!-- ================================================= -->
 
-            {% if connected_context_preview %}
-            <fieldset style="border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:25px;color:#cbd5e1">
-              <legend style="font-weight:bold;">Connected professional information (optional)</legend>
-              <p style="line-height:1.6">ProposalQ prioritises relevant projects from your saved GitHub selections using the current opportunity's title, skills and description. Only your approved details can be considered.</p>
-              {% if connected_repositories_preview %}
-              <div class="pq-connected-repo-list" aria-label="GitHub projects relevant to this opportunity">
-                {% for repo in connected_repositories_preview %}
-                <div class="pq-connected-repo">
-                  <strong>{{ repo.name }}</strong>
-                  {% if repo.description %}<p>{{ repo.description }}</p>{% endif %}
-                  {% if repo.language %}<span class="pq-repo-language">{{ repo.language }}</span>{% endif %}
-                  {% if repo.url %}<a href="{{ repo.url }}" target="_blank" rel="noopener noreferrer">View on GitHub</a>{% endif %}
-                </div>
-                {% endfor %}
-              </div>
-              <p style="font-size:13px">These projects matched this opportunity's saved requirements. Their presence does not prove personal authorship or expertise.</p>
-              {% else %}
-              <p style="font-size:13px">No selected repository matched this opportunity strongly enough for automatic inclusion. Other selected profile information may still be available.</p>
-              {% endif %}
-              <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+            {% if profile_connections_enabled %}
+            <fieldset id="github-evidence" style="border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:25px;color:#cbd5e1">
+              <legend style="font-weight:bold;color:white">Connected professional information (optional)</legend>
+              <p style="line-height:1.6">Your Profile Library controls which projects are approved overall. For <strong>this application</strong>, you can either accept ProposalQ's suggestions or choose which approved projects to use yourself. Selection does not prove professional experience or authorship.</p>
+              <p style="font-size:14px"><strong>{{ approved_repository_count }} approved GitHub project{{ approved_repository_count|pluralize }}</strong> in your library; {{ suggested_repository_count }} suggested for this opportunity based on saved text.</p>
+              <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin:14px 0">
                 <input type="checkbox" name="use_connected_facts" value="on"
-                {% if form.is_bound %}{% if form.use_connected_facts.value %}checked{% endif %}
-                {% else %}checked{% endif %}
-                style="margin-top:5px;width:20px;height:20px">
-                <span>Use these selected connected details for <strong>this proposal</strong>. Untick to exclude all connected information from this proposal.</span>
+                  {% if form.is_bound %}{% if form.use_connected_facts.value %}checked{% endif %}{% else %}checked{% endif %}
+                  style="margin-top:4px;width:20px;height:20px">
+                <span>Consider my saved connected information for this proposal. Untick to exclude <strong>all</strong> imported facts and GitHub projects from this generation.</span>
               </label>
+              <div style="border:1px solid #334155;border-radius:10px;padding:14px;background:#101b30" data-pq-repository-mode>
+                <strong style="color:white">Which GitHub projects should be considered?</strong>
+                <div style="margin:12px 0;display:grid;gap:8px">{{ form.repository_selection_mode }}</div>
+                <p style="font-size:13px">Suggestions depend on job title, skills and description. A project can be approved in the library but not suggested for this particular job.</p>
+                <div id="pq-custom-repositories" hidden style="max-width:100%;margin-top:14px">
+                  <strong style="color:white">Choose from your approved projects</strong>
+                  {% if approved_repositories_preview %}
+                    <p style="font-size:13px">Tick only the projects you want included in this application. Unticking all projects is allowed. Unrelated projects are not evidence of specialist skills.</p>
+                    <div class="pq-connected-repo-list" style="max-height:340px;overflow-y:auto;padding-right:4px" aria-label="Choose approved GitHub projects">
+                    {% for repo in approved_repositories_preview %}
+                      <label class="pq-connected-repo" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">
+                        <input type="checkbox" name="repository_ids" value="{{ repo.id }}" {% if repo.id in chosen_repository_ids_preview %}checked{% endif %} style="margin-top:5px;min-width:18px;min-height:18px">
+                        <span style="min-width:0">
+                          <strong>{{ repo.name }}</strong>
+                          {% if repo.description %}<span style="display:block;font-size:13px">{{ repo.description }}</span>{% endif %}
+                          {% if repo.language %}<small>{{ repo.language }}</small>{% endif %}
+                          {% if repo.suggested %}
+                            <small style="color:#86efac"> · Suggested by keyword matching</small>
+                          {% else %}
+                            <small style="color:#fbbf24"> · Not suggested for this job</small>
+                          {% endif %}
+                        </span>
+                      </label>
+                    {% endfor %}
+                    </div>
+                  {% else %}
+                    <p>No approved GitHub projects are available for this application. Select and save projects in your Profile Library first.</p>
+                  {% endif %}
+                </div>
+              </div>
+              {% if connected_repositories_preview %}
+                <details style="margin:14px 0">
+                  <summary style="cursor:pointer;color:#93c5fd">Repositories currently in the proposed AI context ({{ connected_repositories_preview|length }})</summary>
+                  <div class="pq-connected-repo-list" aria-label="Repositories in the preview context">
+                  {% for repo in connected_repositories_preview %}
+                    <div class="pq-connected-repo">
+                      <strong>{{ repo.name }}</strong>
+                      {% if repo.description %}<p>{{ repo.description }}</p>{% endif %}
+                      {% if repo.language %}<span class="pq-repo-language">{{ repo.language }}</span>{% endif %}
+                    </div>
+                  {% endfor %}
+                  </div>
+                </details>
+              {% else %}
+                <p style="font-size:13px">No repository is currently in the suggested context. Switch to manual selection to include an approved project, or proceed using other saved information.</p>
+              {% endif %}
               <details style="margin:15px 0">
-                <summary style="cursor:pointer;color:#93c5fd">See the exact connected information available to the generator</summary>
-                <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1120;border-radius:9px;padding:14px;font-family:inherit;line-height:1.6">{{ connected_context_preview }}</pre>
+                <summary style="cursor:pointer;color:#93c5fd">See the exact imported information currently available to the generator</summary>
+                <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1120;border-radius:9px;padding:14px;font-family:inherit;line-height:1.6">{{ connected_context_preview|default:"No imported information selected for this opportunity." }}</pre>
               </details>
-              <a href="{% url 'profile_library' %}" style="color:#93c5fd">Review my saved GitHub choices (return to this application afterwards)</a>
-              <p style="font-size:13px">This preview reflects the currently saved job details. If you edit the job fields above, the matching is recalculated when you generate. You can always untick the checkbox to exclude connected information.</p>
+              <a href="{% url 'profile_library' %}" style="color:#93c5fd">Review approved projects in my Profile Library</a>
+              <p style="font-size:13px">The preview uses the saved job details. If you edit those details or change your repository choices above, ProposalQ recalculates the exact context before generating. Selected projects that exceed the context limit are not sent and are reported in the explanation.</p>
             </fieldset>
             {% endif %}
 
@@ -862,7 +893,7 @@
             {% if profile_connections_enabled %}
             <fieldset style="border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:24px;min-width:0;color:#cbd5e1">
               <legend style="font-weight:bold;color:white">How much GitHub project detail?</legend>
-              <p>Choose how deeply ProposalQ should read the public GitHub projects already approved in your Profile Library. Only projects matching this opportunity are considered. No private code or GitHub access tokens are used.</p>
+              <p>Choose how deeply ProposalQ should read the public GitHub projects already approved in your Profile Library. Only the projects you selected for this application (or the automatic suggestions) are considered. No private code or GitHub access tokens are used.</p>
               <div style="display:grid;gap:12px">
                 {% for choice in form.repository_depth %}
                 <label class="pq-generation-choice" style="display:flex;gap:12px;padding:14px;border:1px solid #334155;background:#0f172a;border-radius:10px;cursor:pointer">
@@ -898,7 +929,7 @@
               {% if evidence_preview.unmatched_terms %}
                 <p><strong>Terms without an exact match in your saved details:</strong> {% for term in evidence_preview.unmatched_terms %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
               {% endif %}
-              <p style="font-size:13px">This is a preliminary keyword comparison, not a skills assessment. It recalculates when you generate using the edited job and selected experiences. You remain responsible for checking accuracy.</p>
+              <p style="font-size:13px">This is a preliminary keyword comparison, not a skills assessment. It recalculates when you generate using the edited job and your selected projects and experiences. Unmatched terms do not prove you lack the skill. Add accurate experience or evidence to your <a href="{% url 'profile_library' %}" style="color:#93c5fd">Profile Library</a> before applying when needed.</p>
             </section>
             {% endif %}
 
@@ -1484,6 +1515,21 @@ document.addEventListener(
 
 
 <script>
+(function () {
+  "use strict";
+  var modes = document.querySelectorAll('input[name="repository_selection_mode"]');
+  var custom = document.getElementById("pq-custom-repositories");
+  if (!custom) return;
+  function refresh() {
+    var selected = document.querySelector('input[name="repository_selection_mode"]:checked');
+    custom.hidden = !selected || selected.value !== "custom";
+  }
+  modes.forEach(function (radio) { radio.addEventListener("change", refresh); });
+  refresh();
+})();
+</script>
+
+<script>
 /* Keep unsent job edits and checkboxes in this tab while visiting the Profile Library.
    Store no CSRF tokens, AI nonces or sensitive configuration. No server writes. */
 (function () {
@@ -1501,7 +1547,8 @@ document.addEventListener(
   }
   if (new URLSearchParams(window.location.search).get("restore") === "1") {
     try {
-      var saved = JSON.parse(window.sessionStorage.getItem(key) || "[]");
+      var stored = JSON.parse(window.sessionStorage.getItem(key) || "{}");
+      var saved = Array.isArray(stored) ? stored : (stored.controls || []);
       controls().forEach(function (el) {
         var entry = saved.find(function (item) {
           return item.name === el.name && item.valueKey === (
@@ -1514,7 +1561,13 @@ document.addEventListener(
           el.value = entry.value;
         }
         el.dispatchEvent(new Event("input", {bubbles: true}));
+        el.dispatchEvent(new Event("change", {bubbles: true}));
       });
+      if (typeof stored.scrollY === "number") {
+        window.requestAnimationFrame(function () {
+          window.scrollTo(0, Math.max(0, stored.scrollY));
+        });
+      }
     } catch (_) {
       /* Private browsing can disable session storage. The saved server job remains. */
     }
@@ -1532,7 +1585,9 @@ document.addEventListener(
         return {name: el.name, valueKey: choice ? el.value : "",
                 value: choice ? "" : el.value, checked: choice ? el.checked : false};
       });
-      window.sessionStorage.setItem(key, JSON.stringify(saved));
+      window.sessionStorage.setItem(key, JSON.stringify({
+        controls: saved, scrollY: Math.max(0, Math.floor(window.scrollY || 0))
+      }));
     } catch (_) {}
   });
 })();
