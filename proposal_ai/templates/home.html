@@ -152,7 +152,7 @@
         ">
 
             <h2 style="margin-top:0;">
-                Pending Outcome Updates
+                Submitted applications awaiting outcomes
             </h2>
 
 
@@ -160,8 +160,8 @@
                 color:#cbd5e1;
                 line-height:1.6;
             ">
-                You have submitted applications that still need an
-                outcome update.
+                These applications are submitted and awaiting a client response.
+                Record an outcome when you have news.
             </p>
 
 
@@ -220,8 +220,8 @@
                                 color:#94a3b8;
                                 margin-top:0;
                             ">
-                                Submitted:
-                                {{ proposal.submitted_at|default:"Not recorded" }}
+                                <strong style="color:#93c5fd">Submitted — Awaiting outcome</strong><br>
+                                Submitted: {{ proposal.submitted_at|default:"Not recorded" }}
                             </p>
 
                         </div>
@@ -486,7 +486,7 @@
                             Status:
 
                             <strong>
-                                {{ proposal.get_status_display }}
+                                {{ proposal.display_status }}
                             </strong>
 
                         </div>
@@ -574,6 +574,62 @@
                                 border:1px solid #1e293b;
                             "
                         >{{ proposal.final_text }}</div>
+
+                        {% if proposal.generation_explanation %}
+                        <details style="margin-top:18px;border:1px solid #334155;background:#122039;border-radius:12px;padding:16px;color:#cbd5e1">
+                            <summary style="cursor:pointer;color:#bfdbfe;font-weight:bold">How this proposal was prepared</summary>
+                            <p style="line-height:1.6">This shows which saved information was available and where job keywords overlapped. It is not an account of the AI's hidden reasoning or a verification of your experience.</p>
+                            {% with summary=proposal.generation_explanation %}
+                            {% if summary.warning %}
+                              <p role="note" style="color:#fbbf24"><strong>Check the fit:</strong> Few direct keyword matches were identified. Ensure this application does not overstate your qualifications.</p>
+                            {% endif %}
+                            <p><strong>Manual experiences considered:</strong>
+                              {% for name in summary.manual_sources %}{{ name }}{% if not forloop.last %}, {% endif %}{% empty %}None selected{% endfor %}
+                            </p>
+                            <p><strong>GitHub projects approved in your Profile Library:</strong> {{ summary.approved_repository_count|default:0 }}</p>
+                            <p><strong>Project selection for this application:</strong>
+                              {% if summary.repository_selection_mode == "custom" %}Manually selected{% else %}Automatically suggested{% endif %}
+                            </p>
+                            <p><strong>GitHub repositories actually included in the AI context:</strong>
+                              {% for name in summary.repository_sources %}{{ name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}
+                            </p>
+                            {% if summary.excluded_repository_count %}
+                            <p><strong>Approved repositories not included for this application:</strong> {{ summary.excluded_repository_count }}
+                              {% if summary.excluded_repository_names %}
+                              ({% for name in summary.excluded_repository_names %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if summary.excluded_repository_count > 10 %}, and others{% endif %})
+                              {% endif %}
+                            </p>
+                            {% endif %}
+                            {% if summary.context_limit_omissions %}
+                            <p style="color:#fbbf24"><strong>Context limit:</strong> {{ summary.context_limit_omissions }} additional selected repositories could not fit in the AI context.</p>
+                            {% endif %}
+                            <p><strong>GitHub detail setting:</strong> {{ summary.depth_label }}</p>
+                            {% if summary.depth_unavailable %}
+                            <p style="color:#fbbf24">The selected public documentation was unavailable. The proposal used saved GitHub project metadata instead.</p>
+                            {% endif %}
+                            {% if summary.inspected_repositories %}
+                            <p><strong>Public documents checked:</strong> {% for name in summary.inspected_repositories %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+                            {% endif %}
+                            <p><strong>Job keywords also found in your profile or manual experience:</strong>
+                              {% for term in summary.manual_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% empty %}No direct keyword overlaps found{% endfor %}
+                            </p>
+                            <p><strong>Job keywords also found in GitHub summaries:</strong>
+                              {% for term in summary.repository_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% empty %}No direct keyword overlaps found{% endfor %}
+                            </p>
+                            {% if summary.technical_matches %}
+                            <p><strong>Job keywords also found in public README/file details:</strong>
+                              {% for term in summary.technical_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                            </p>
+                            {% endif %}
+                            {% if summary.unmatched_terms %}
+                            <p><strong>Job terms with no direct text match:</strong>
+                              {% for term in summary.unmatched_terms %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                            </p>
+                            {% endif %}
+                            <p style="font-size:13px;color:#94a3b8">{{ summary.notice }}</p>
+                            {% endwith %}
+                        </details>
+                        {% endif %}
 
 
                         <div class="pq-action-group" style="

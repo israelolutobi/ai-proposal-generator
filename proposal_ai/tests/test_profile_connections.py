@@ -687,7 +687,10 @@ class ConnectedProfileTests(TestCase):
         self.assertEqual(page.context["connected_context_preview"], expected["context"])
         self.assertEqual(page.context["connected_repositories_preview"], expected["repositories"])
         self.assertContains(page, "coder/python-api")
-        self.assertNotContains(page, "coder/website")
+        # All globally approved projects are now visible as manual choices,
+        # but only recommended projects appear in the generation context.
+        self.assertContains(page, "coder/website")
+        self.assertNotIn("coder/website", page.context["connected_context_preview"])
         self.assertContains(page, 'name="use_connected_facts"')
         with override_settings(PROFILE_CONNECTIONS_ENABLED=False):
             self.assertEqual(selected_profile_evidence(self.user, job)["repositories"], [])

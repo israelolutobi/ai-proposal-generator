@@ -430,6 +430,10 @@ class Proposal(models.Model):
     # at this stage of the beta.
     final_text = models.TextField()
 
+    # Bounded, source-based explanation recorded with the generated proposal.
+    # No provider chain-of-thought, GitHub source files, or API credentials.
+    generation_explanation = models.JSONField(default=dict, blank=True)
+
     content_type = models.CharField(
         max_length=50,
         choices=CONTENT_TYPE_CHOICES,

@@ -11,6 +11,11 @@
 {% include "partials/navbar.html" %}
 <main class="pc-page" id="profile-library">
   <a class="pc-back pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">&larr; Add or manage information sources</a>
+  {% if return_to_application_url %}
+  <div class="pc-actions" style="margin:12px 0 22px">
+    <a class="pc-btn" href="{{ return_to_application_url }}">Return to current application</a>
+  </div>
+  {% endif %}
   <section class="pc-intro">
     <p class="pc-kicker">Your private professional information</p>
     <h1>My Profile Library</h1>
@@ -62,7 +67,7 @@
   <section class="pc-intro">
     <p class="pc-kicker">Connected accounts</p>
     <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="github" %}<h2>GitHub projects</h2></div>
-    <p>Tick the repositories or profile details you want to use, then save.</p>
+    <p>Tick the repositories or profile details you want to use, then save. When preparing an application, you can choose between project summaries, public README excerpts, or a technical overview of public file names. ProposalQ does not scan private files or verify that you wrote the code.</p>
     {% if sources %}
     <form method="post" action="{% url 'profile_library' %}" id="pc-library-form">
       {% csrf_token %}
@@ -131,7 +136,11 @@
     <p>Add a source or start a proposal.</p>
     <div class="pc-actions">
       <a class="pc-btn" href="{% url 'profile_connections' %}">Add another information source</a>
+      {% if return_to_application_url %}
+      <a class="pc-btn pc-btn--outline" href="{{ return_to_application_url }}">Return to current application</a>
+      {% else %}
       <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Continue to proposal generator</a>
+      {% endif %}
     </div>
     {# Technical AI context is previewed during proposal confirmation, not in the library. #}
   </section>
