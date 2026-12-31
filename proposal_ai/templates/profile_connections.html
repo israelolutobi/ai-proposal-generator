@@ -7,6 +7,12 @@
 {% include "partials/navbar.html" %}
 <main class="pc-page">
 <a class="pc-back pc-btn pc-btn--outline" href="{% if review %}{% url 'profile_connections' %}{% else %}{% url 'dashboard' %}{% endif %}">&larr; {% if review %}Back to connections{% else %}Back to Dashboard{% endif %}</a>
+{% if return_to_application_url %}
+<div class="pc-actions" style="margin:12px 0 20px">
+  <a class="pc-btn" href="{{ return_to_application_url }}">Return to current application</a>
+  <span class="pc-muted">Your extracted opportunity and draft choices are kept when you visit your library.</span>
+</div>
+{% endif %}
 {% for message in messages %}<div class="pc-msg" role="status">{{ message }}</div>{% endfor %}
 {% if review %}
   <section class="pc-intro">
