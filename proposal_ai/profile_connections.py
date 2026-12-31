@@ -49,7 +49,7 @@ def resume_application_url(request):
         user=request.user, pk=job_id
     ).exists():
         return ""
-    return reverse("confirm_job_features", args=[job_id])
+    return reverse("confirm_job_features", args=[job_id]) + "?restore=1"
 
 
 def profile_source_cards(user):
