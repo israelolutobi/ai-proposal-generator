@@ -843,7 +843,7 @@
                 <summary style="cursor:pointer;color:#93c5fd">See the exact connected information available to the generator</summary>
                 <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1120;border-radius:9px;padding:14px;font-family:inherit;line-height:1.6">{{ connected_context_preview }}</pre>
               </details>
-              <a href="{% url 'profile_connections_review_all' %}" style="color:#93c5fd">Review information across all connected accounts</a>
+              <a href="{% url 'profile_library' %}" style="color:#93c5fd">Review my saved GitHub choices (return to this application afterwards)</a>
               <p style="font-size:13px">This preview reflects the currently saved job details. If you edit the job fields above, the matching is recalculated when you generate. You can always untick the checkbox to exclude connected information.</p>
             </fieldset>
             {% endif %}
@@ -854,10 +854,53 @@
                 <input type="hidden" name="experience_selection_submitted" value="1">
                 {{ form.selected_experiences }}
                 {% if not form.selected_experiences.field.queryset.exists %}
-                    <p>No work experiences are stored. Your profile will be used, as before.</p>
+                    <p>No manually entered work experience yet. Your profile and any approved, relevant GitHub project details can still be used. GitHub repositories are kept separately from manual experience.</p>
                 {% endif %}
                 <p>Unchecked records are excluded from this request and remain stored. A selection with no records uses your profile alone.</p>
             </fieldset>
+
+            {% if profile_connections_enabled %}
+            <fieldset style="border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:24px;min-width:0;color:#cbd5e1">
+              <legend style="font-weight:bold;color:white">How much GitHub project detail?</legend>
+              <p>Choose how deeply ProposalQ should read the public GitHub projects already approved in your Profile Library. Only projects matching this opportunity are considered. No private code or GitHub access tokens are used.</p>
+              <div style="display:grid;gap:12px">
+                {% for choice in form.repository_depth %}
+                <label class="pq-generation-choice" style="display:flex;gap:12px;padding:14px;border:1px solid #334155;background:#0f172a;border-radius:10px;cursor:pointer">
+                  {{ choice.tag }}
+                  <span><strong style="color:#f8fafc">{{ choice.choice_label }}</strong>
+                    <small style="display:block;margin-top:4px;line-height:1.5">
+                      {% if choice.data.value == "metadata" %}
+                        Use the saved repository name, description and main language only. Fastest option.
+                      {% elif choice.data.value == "readme" %}
+                        Also read a short excerpt of the public README for up to two matching repositories.
+                      {% else %}
+                        Also inspect public README excerpts and top-level file/folder names for up to two matching repositories. This is not a source-code audit.
+                      {% endif %}
+                    </small>
+                  </span>
+                </label>
+                {% endfor %}
+              </div>
+              <p style="font-size:13px">The extra depth is used only for this proposal. It may increase the text sent in the generation request, but does not trigger a separate AI call. If GitHub is unavailable, saved metadata is used instead.</p>
+            </fieldset>
+            {% endif %}
+
+            {% if evidence_preview.requirement_terms %}
+            <section role="note" aria-label="Preliminary evidence check" style="background:#101f34;border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:25px;color:#cbd5e1">
+              <h3 style="margin:0 0 8px;color:white;font-size:18px">Evidence check before generating</h3>
+              {% if evidence_preview.warning %}
+                <p style="color:#fbbf24"><strong>Review relevance:</strong> Few direct keyword matches were found between this job and your saved information. Check that you can genuinely meet the requirements before applying.</p>
+              {% endif %}
+              <p><strong>Direct text matches:</strong>
+                {% for term in evidence_preview.manual_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% empty %}None in the profile/manual experience{% endfor %}
+                {% if evidence_preview.repository_matches %}; from approved GitHub summaries: {% for term in evidence_preview.repository_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
+              </p>
+              {% if evidence_preview.unmatched_terms %}
+                <p><strong>Terms without an exact match in your saved details:</strong> {% for term in evidence_preview.unmatched_terms %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+              {% endif %}
+              <p style="font-size:13px">This is a preliminary keyword comparison, not a skills assessment. It recalculates when you generate using the edited job and selected experiences. You remain responsible for checking accuracy.</p>
+            </section>
+            {% endif %}
 
             <!-- GENERATION MODE -->
             <fieldset style="
