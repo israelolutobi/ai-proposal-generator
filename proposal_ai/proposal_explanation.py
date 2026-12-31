@@ -47,6 +47,9 @@ def build_generation_explanation(job, profile, experiences, connected_evidence, 
         "manual_sources": [str(exp.job_title)[:150] for exp in experiences[:10]],
         "repository_sources": names,
         "inspected_repositories": inspected,
+        "depth_unavailable": bool(
+            include_connected and depth != "metadata" and repositories and not inspected
+        ),
         "manual_matches": manual_matches,
         "repository_matches": repository_matches,
         "technical_matches": technical_matches,
