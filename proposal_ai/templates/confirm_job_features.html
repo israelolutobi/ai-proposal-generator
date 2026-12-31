@@ -814,6 +814,7 @@
             <!-- ================================================= -->
 
             {% if profile_connections_enabled %}
+            {% if approved_repository_count or connected_context_preview %}
             <fieldset id="github-evidence" style="border:1px solid #334155;border-radius:12px;padding:20px;margin-bottom:25px;color:#cbd5e1">
               <legend style="font-weight:bold;color:white">Connected professional information (optional)</legend>
               <p style="line-height:1.6">Your Profile Library controls which projects are approved overall. For <strong>this application</strong>, you can either accept ProposalQ's suggestions or choose which approved projects to use yourself. Selection does not prove professional experience or authorship.</p>
@@ -882,6 +883,7 @@
               <a href="{% url 'profile_library' %}" style="color:#93c5fd">Review approved projects in my Profile Library</a>
               <p style="font-size:13px">The preview uses the saved job details. If you edit those details or change your repository choices above, ProposalQ recalculates the exact context before generating. Selected projects that exceed the context limit are not sent and are reported in the explanation.</p>
             </fieldset>
+            {% endif %}
             {% endif %}
 
             <fieldset style="border:1px solid #334155; border-radius:12px; padding:20px; margin-bottom:25px; color:#cbd5e1;">
