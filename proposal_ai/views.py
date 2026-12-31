@@ -1,5 +1,7 @@
 from .research_intelligence import build_research_context, ResearchUnavailable
-from .profile_connections import selected_profile_context, selected_profile_evidence
+from .profile_connections import (
+    selected_profile_context, selected_profile_evidence, approved_repository_choices,
+)
 from .proposal_explanation import build_generation_explanation
 from django.db import DatabaseError, IntegrityError
 from django.contrib.auth import login, logout
@@ -759,7 +761,15 @@ def confirm_job_features(request, job_post_id):
         job_post = form.save(commit=False)
         # Use the currently edited, confirmed job fields for both this
         # generation request and any subsequently rendered preview.
-        connected_evidence = selected_profile_evidence(request.user, job_post)
+        repository_selection_mode = form.cleaned_data["repository_selection_mode"]
+        chosen_repository_ids = (
+            form.cleaned_data["repository_ids"]
+            if repository_selection_mode == "custom" else None
+        )
+        connected_evidence = selected_profile_evidence(
+            request.user, job_post, repository_ids=chosen_repository_ids
+        )
+        approved_for_job = approved_repository_choices(request.user, job_post)
 
         # ---------------------------------------------------------
         # DETERMINE PLATFORM-SPECIFIC APPLICATION TERMINOLOGY
@@ -843,6 +853,8 @@ def confirm_job_features(request, job_post_id):
                 technical_details["inspected"] if applied_documentation else []
             ),
             technical_context=applied_documentation,
+            approved_repositories=approved_for_job,
+            selection_mode=repository_selection_mode,
         )
 
         # ---------------------------------------------------------
@@ -939,6 +951,17 @@ Treat imported information as optional supporting context, not verified
 qualifications or proof of authorship. Select only details relevant to the
 client's stated needs. Never claim that the freelancer personally built a
 repository or held a role without explicit evidence for that claim.
+The freelancer may explicitly include an unrelated public repository for
+context. This is NOT evidence that the freelancer has worked in the client's
+required domain. Treat an absence of matching evidence as an actual gap.
+Never convert requirements mentioned only in the JOB POST into supposed
+freelancer skills or completed work. For example, a client needing App Store
+submissions does not establish that the freelancer has shipped iOS apps.
+If required specialist experience is not supported by the freelancer evidence,
+do not claim it: use only truthful transferable background, or acknowledge
+the limitation briefly and clearly when appropriate to the application.
+Do not promise an ability to perform regulated or specialist tasks without
+evidence of capability.
 
 1. Use natural conversational professional English.
 
@@ -1216,14 +1239,38 @@ CONFIRMED JOB DETAILS
     platform_config = get_platform_config(
         job_post.platform
     )
+    approved_for_job = approved_repository_choices(request.user, job_post)
+    safe_choices = {item["id"] for item in approved_for_job}
+    posted_selected_ids = (
+        [item for item in (form["repository_ids"].value() or []) if item in safe_choices]
+        if form.is_bound else []
+    )
+    if form.is_bound and form.is_valid():
+        is_custom = form.cleaned_data["repository_selection_mode"] == "custom"
+        connected_evidence = selected_profile_evidence(
+            request.user, job_post,
+            repository_ids=form.cleaned_data["repository_ids"] if is_custom else None,
+        )
     # A preliminary text-only evidence check: no AI usage or GitHub fetch.
     preview_experiences = (
-        [] if form.selection_required
-        else list(form.fields["selected_experiences"].queryset[:ai_limits.EXPERIENCE_COUNT])
+        list(form.cleaned_data["selected_experiences"])
+        if form.is_bound and form.is_valid() else (
+            [] if form.selection_required else
+            list(form.fields["selected_experiences"].queryset[:ai_limits.EXPERIENCE_COUNT])
+        )
     )
     evidence_preview = build_generation_explanation(
         job_post, profile, preview_experiences, connected_evidence,
-        include_connected=bool(connected_evidence["context"]),
+        include_connected=(
+            bool(form.cleaned_data["use_connected_facts"])
+            if form.is_bound and form.is_valid()
+            else bool(connected_evidence["context"])
+        ),
+        approved_repositories=approved_for_job,
+        selection_mode=(
+            form.cleaned_data["repository_selection_mode"]
+            if form.is_bound and form.is_valid() else "automatic"
+        ),
     )
 
     response = render(
@@ -1235,6 +1282,10 @@ CONFIRMED JOB DETAILS
             "connected_context_preview": connected_evidence["context"],
             "connected_repositories_preview": connected_evidence["repositories"],
             "connected_profile_items_preview": connected_evidence["profile_items"],
+            "approved_repositories_preview": approved_for_job,
+            "chosen_repository_ids_preview": posted_selected_ids,
+            "approved_repository_count": len(approved_for_job),
+            "suggested_repository_count": sum(bool(row["suggested"]) for row in approved_for_job),
             "evidence_preview": evidence_preview,
             "ai_nonce": ai_form_nonce(request, ai_control.Operation.PROPOSAL_GENERATION, job_post.pk, fresh=admitted is not None or control_error is not None),
             "ai_regeneration": admitted is not None or request.GET.get("regenerate") == "1" or control_error is not None,
