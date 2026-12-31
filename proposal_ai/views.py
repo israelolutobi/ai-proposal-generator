@@ -819,6 +819,7 @@ def confirm_job_features(request, job_post_id):
         repository_depth = (form.cleaned_data.get("repository_depth", "metadata")
                             if include_connected else "metadata")
         technical_details = {"context": "", "inspected": []}
+        applied_documentation = ""
         if include_connected:
             profile_context += connected_evidence["context"]
             technical_details = profile_connections.public_repository_details(
@@ -826,7 +827,8 @@ def confirm_job_features(request, job_post_id):
             )
             remaining = max(0, ai_limits.PROFILE_CONTEXT_CHARACTERS - len(profile_context))
             if remaining:
-                profile_context += technical_details["context"][:remaining]
+                applied_documentation = technical_details["context"][:remaining]
+                profile_context += applied_documentation
 
         # ---------------------------------------------------------
         # BUILD WORK EXPERIENCE CONTEXT
@@ -837,7 +839,10 @@ def confirm_job_features(request, job_post_id):
         explanation_snapshot = build_generation_explanation(
             job_post, profile, selected_experiences, connected_evidence,
             include_connected=include_connected, depth=repository_depth,
-            inspected_repositories=technical_details["inspected"],
+            inspected_repositories=(
+                technical_details["inspected"] if applied_documentation else []
+            ),
+            technical_context=applied_documentation,
         )
 
         # ---------------------------------------------------------
