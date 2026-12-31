@@ -15,7 +15,10 @@ from proposal_ai.models import (
     ConnectedProfile, FreelancerProfile, JobPost, Proposal, ProposalOutcome,
     ProposalUseConfirmation,
 )
-from proposal_ai.profile_connections import public_repository_details
+from proposal_ai.profile_connections import (
+    public_repository_details, approved_repository_choices,
+    selected_profile_evidence, _match_terms,
+)
 from proposal_ai.proposal_explanation import build_generation_explanation
 
 
@@ -142,6 +145,144 @@ class ProposalFlowDepthTests(TestCase):
         dash = self.client.get(reverse("dashboard"))
         self.assertContains(dash, "Outcome: Reply")
         self.assertNotContains(dash, "Submitted — Awaiting outcome")
+
+
+
+    def test_stopwords_do_not_show_as_missing_requirements(self):
+        tokens = _match_terms("No preferred experience required; iOS App Store uploads and Base44")
+        for word in ("no", "preferred", "required"):
+            self.assertNotIn(word, tokens)
+        self.assertIn("ios", tokens)
+        self.assertIn("base44", tokens)
+
+    def test_manual_selection_cannot_bypass_global_approval(self):
+        approved = ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="manual-id",
+            display_name="Dev", include_in_proposals=True,
+            selected_ids=["repo:1", "repo:2"],
+            facts=[
+                {"id": "repo:1", "kind": "repository", "name": "owner/python-api",
+                 "description": "Django Python APIs", "language": "Python",
+                 "text": "Public repository owner/python-api; language: Python; description: Django Python APIs."},
+                {"id": "repo:2", "kind": "repository", "name": "owner/task-workflow-api",
+                 "description": "Backend task automation", "language": "Python",
+                 "text": "Public repository owner/task-workflow-api; description: Backend task automation."},
+                {"id": "repo:3", "kind": "repository", "name": "owner/not-approved",
+                 "description": "Unapproved", "language": "Python",
+                 "text": "Public repository owner/not-approved; description: Unapproved."},
+            ],
+        )
+        unrelated = JobPost.objects.create(
+            user=self.user, job_title="iOS App Store publishing",
+            job_description="Apple Store signing and provisioning",
+            skills_required="iOS, Apple, App Store Connect",
+        )
+        choices = approved_repository_choices(self.user, unrelated)
+        self.assertEqual(len(choices), 2)
+        self.assertFalse(any(row["suggested"] for row in choices))
+        self.assertEqual(selected_profile_evidence(self.user, unrelated)["repositories"], [])
+        manual = selected_profile_evidence(self.user, unrelated,
+                                            repository_ids=["repo:2", "repo:3"])
+        self.assertEqual([row["name"] for row in manual["repositories"]],
+                         ["owner/task-workflow-api"])
+        self.assertIn("owner/task-workflow-api", manual["context"])
+        self.assertNotIn("owner/not-approved", manual["context"])
+        form = ProposalGenerationForm(
+            {"job_title": unrelated.job_title,
+             "job_description": unrelated.job_description,
+             "skills_required": unrelated.skills_required,
+             "experience_selection_submitted": "1",
+             "use_connected_facts": "on",
+             "repository_selection_mode": "custom",
+             "repository_ids": ["repo:3"]},
+            instance=unrelated, user=self.user, profile=self.profile,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("repository_ids", form.errors)
+        approved.include_in_proposals = False
+        approved.save(update_fields=["include_in_proposals"])
+        self.assertEqual(approved_repository_choices(self.user), [])
+
+    def test_custom_selection_survives_preview_and_generates_exact_context(self):
+        ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="manual-1",
+            display_name="Dev", include_in_proposals=True,
+            selected_ids=["repo:api", "repo:task"],
+            facts=[
+                {"id": "repo:api", "kind": "repository", "name": "dev/python-api",
+                 "description": "Python FastAPI backend", "language": "Python",
+                 "text": "Public repository dev/python-api; description: Python FastAPI backend."},
+                {"id": "repo:task", "kind": "repository", "name": "dev/task-workflow-api",
+                 "description": "Automation scheduling", "language": "Python",
+                 "text": "Public repository dev/task-workflow-api; description: Automation scheduling."},
+            ],
+        )
+        page = self.client.get(reverse("confirm_job_features", args=[self.job.pk]))
+        self.assertContains(page, "Which GitHub projects should be considered?")
+        self.assertContains(page, "dev/task-workflow-api")
+        self.assertNotIn("dev/task-workflow-api", page.context["connected_context_preview"])
+        self.assertContains(page, "Not suggested for this job")
+        self.assertContains(page, "scrollTo(0, Math.max(0, stored.scrollY))")
+
+        # Uses the same request -> provider adapter -> Proposal persistence path,
+        # but all OpenAI calls are mocked. No API charges.
+        with (
+            patch("proposal_ai.views.build_research_context", return_value=None),
+            patch("proposal_ai.views.ai_control.admit", return_value=Mock(replay=False, request=Mock())),
+            patch("proposal_ai.views.ai_control.call_provider", side_effect=lambda row, fn, **kw: fn()),
+            patch("proposal_ai.views.ai_control.succeed", side_effect=lambda row, save: save()),
+            patch("proposal_ai.views.services.generate_proposal", return_value=Mock(value="Evidence-based draft")) as ai,
+        ):
+            response = self.client.post(reverse("confirm_job_features", args=[self.job.pk]), {
+                "job_title": self.job.job_title,
+                "job_description": self.job.job_description,
+                "skills_required": self.job.skills_required,
+                "experience_selection_submitted": "1",
+                "generation_mode": "quick",
+                "use_connected_facts": "on",
+                "repository_selection_mode": "custom",
+                "repository_ids": ["repo:task"],
+                "repository_depth": "metadata",
+            })
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None))
+        ai.assert_called_once()
+        sent = ai.call_args.args[1]
+        self.assertIn("dev/task-workflow-api", sent)
+        self.assertNotIn("dev/python-api", sent)
+        proposal = Proposal.objects.get(user=self.user, job_post=self.job)
+        explanation = proposal.generation_explanation
+        self.assertEqual(explanation["repository_selection_mode"], "custom")
+        self.assertEqual(explanation["repository_sources"], ["dev/task-workflow-api"])
+        self.assertEqual(explanation["approved_repository_count"], 2)
+        self.assertEqual(explanation["excluded_repository_count"], 1)
+        self.assertEqual(explanation["excluded_repository_names"], ["dev/python-api"])
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertContains(dashboard, "Manually selected")
+        self.assertContains(dashboard, "dev/task-workflow-api")
+
+    def test_empty_custom_selection_sends_no_repositories(self):
+        ConnectedProfile.objects.create(
+            user=self.user, provider="github", provider_user_id="manual-2",
+            display_name="Dev", include_in_proposals=True,
+            selected_ids=["repo:api"],
+            facts=[{"id": "repo:api", "kind": "repository", "name": "dev/python-api",
+                    "description": "FastAPI Python", "language": "Python",
+                    "text": "Public repository dev/python-api; description: FastAPI Python."}],
+        )
+        self.assertEqual(
+            selected_profile_evidence(self.user, self.job, repository_ids=[])["repositories"], []
+        )
+        payload = {
+            "job_title": self.job.job_title,
+            "job_description": self.job.job_description,
+            "experience_selection_submitted": "1",
+            "repository_selection_mode": "custom",
+            "repository_ids": ["repo:api"],
+        }
+        no_consent = ProposalGenerationForm(payload, instance=self.job,
+                                            user=self.user, profile=self.profile)
+        self.assertTrue(no_consent.is_valid(), no_consent.errors)
+        self.assertEqual(no_consent.cleaned_data["repository_ids"], [])
 
     def test_technical_depth_added_to_one_generation_without_extra_ai_call(self):
         ConnectedProfile.objects.create(
