@@ -1,0 +1,58 @@
+"""Transparent, bounded evidence summary for a proposal (not AI reasoning).
+
+Only text overlap and selected sources are reported. Never claim independent
+verification of repository authorship or professional qualifications.
+"""
+from .profile_connections import _match_terms
+
+DEPTH_LABELS = {
+    "metadata": "Project overview (saved name, language and description)",
+    "readme": "README details (public documentation where available)",
+    "technical": "Technical overview (public README and root file layout)",
+}
+
+
+def build_generation_explanation(job, profile, experiences, connected_evidence, *,
+                                 include_connected=False, depth="metadata",
+                                 inspected_repositories=None):
+    """Create a compact snapshot to save with the proposal in the same transaction."""
+    experiences = list(experiences)
+    included = connected_evidence if include_connected else {}
+    repositories = included.get("repositories", [])
+    profile_text = " ".join([
+        str(profile.professional_title or ""),
+        str(profile.profile_summary or ""),
+    ])
+    experience_text = " ".join(
+        " ".join(str(getattr(exp, name, "") or "") for name in (
+            "job_title", "company_or_project", "tasks", "skills_used", "experience_depth"
+        ))
+        for exp in experiences
+    )
+    manual_terms = _match_terms(profile_text + " " + experience_text)
+    repository_terms = _match_terms(included.get("context", ""))
+    requested = sorted(_match_terms(job.skills_required or job.job_title))[:14]
+    manual_matches = sorted(set(requested) & manual_terms)[:12]
+    repository_matches = sorted(set(requested) & repository_terms)[:12]
+    missing = sorted(set(requested) - manual_terms - repository_terms)[:12]
+    matched = sorted(set(manual_matches) | set(repository_matches))
+    # This is deliberately a cautious lexical warning, not an automated hiring score.
+    warning = bool(requested and len(matched) < max(1, len(requested) // 3))
+    names = [str(item.get("name", ""))[:130] for item in repositories[:6] if item.get("name")]
+    inspected = [str(name)[:130] for name in (inspected_repositories or [])[:2]]
+    return {
+        "depth_label": DEPTH_LABELS.get(depth, DEPTH_LABELS["metadata"]),
+        "manual_sources": [str(exp.job_title)[:150] for exp in experiences[:10]],
+        "repository_sources": names,
+        "inspected_repositories": inspected,
+        "manual_matches": manual_matches,
+        "repository_matches": repository_matches,
+        "unmatched_terms": missing,
+        "requirement_terms": requested,
+        "warning": warning,
+        "notice": (
+            "These are literal keyword overlaps, not proof of experience, "
+            "authorship, suitability or why the model chose particular words. "
+            "Review the job requirements and the generated text before submitting."
+        ),
+    }
