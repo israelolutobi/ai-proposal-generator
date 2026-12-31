@@ -1483,6 +1483,61 @@ document.addEventListener(
 </script>
 
 
+<script>
+/* Keep unsent job edits and checkboxes in this tab while visiting the Profile Library.
+   Store no CSRF tokens, AI nonces or sensitive configuration. No server writes. */
+(function () {
+  "use strict";
+  var form = document.getElementById("confirm-job-form");
+  if (!form || !window.sessionStorage) return;
+  var key = "proposalq:job-draft:{{ request.user.pk }}:{{ job_post.pk }}";
+  var omitted = {csrfmiddlewaretoken: true, ai_nonce: true,
+                 experience_selection_submitted: true};
+  function controls() {
+    return Array.prototype.filter.call(form.elements, function (el) {
+      return el.name && !omitted[el.name] &&
+        !["hidden", "submit", "button", "file", "password"].includes(el.type);
+    });
+  }
+  if (new URLSearchParams(window.location.search).get("restore") === "1") {
+    try {
+      var saved = JSON.parse(window.sessionStorage.getItem(key) || "[]");
+      controls().forEach(function (el) {
+        var entry = saved.find(function (item) {
+          return item.name === el.name && item.valueKey === (
+            (el.type === "radio" || el.type === "checkbox") ? el.value : "");
+        });
+        if (!entry) return;
+        if (el.type === "radio" || el.type === "checkbox") {
+          el.checked = Boolean(entry.checked);
+        } else {
+          el.value = entry.value;
+        }
+        el.dispatchEvent(new Event("input", {bubbles: true}));
+      });
+    } catch (_) {
+      /* Private browsing can disable session storage. The saved server job remains. */
+    }
+  }
+  var submitting = false;
+  form.addEventListener("submit", function () {
+    submitting = true;
+    try { window.sessionStorage.removeItem(key); } catch (_) {}
+  });
+  window.addEventListener("pagehide", function () {
+    if (submitting) return;
+    try {
+      var saved = controls().map(function (el) {
+        var choice = el.type === "radio" || el.type === "checkbox";
+        return {name: el.name, valueKey: choice ? el.value : "",
+                value: choice ? "" : el.value, checked: choice ? el.checked : false};
+      });
+      window.sessionStorage.setItem(key, JSON.stringify(saved));
+    } catch (_) {}
+  });
+})();
+</script>
+
 {% include "ai_character_counts.html" %}
 </body>
 
