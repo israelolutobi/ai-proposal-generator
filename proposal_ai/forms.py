@@ -13,6 +13,7 @@ from .models import (
 )
 from .platform_config import PLATFORM_CONFIGS, normalize_platform_name
 from . import ai_limits
+from .profile_connections import approved_repository_choices
 
 
 # The existing outcome UI is a subset of Proposal's declared status choices.
@@ -175,6 +176,26 @@ class ProposalGenerationForm(JobConfirmationForm):
         initial=True,
         label="Consider my selected connected profile information for this proposal",
     )
+    repository_selection_mode = forms.ChoiceField(
+        choices=(
+            ("automatic", "Suggest relevant projects"),
+            ("custom", "Choose projects myself"),
+        ),
+        initial="automatic",
+        required=False,
+        label="GitHub projects for this application",
+        widget=forms.RadioSelect,
+    )
+    repository_ids = forms.MultipleChoiceField(
+        required=False,
+        choices=(),
+        widget=forms.CheckboxSelectMultiple,
+        label="Projects to use for this application",
+    )
+
+    def clean_repository_selection_mode(self):
+        return self.cleaned_data.get("repository_selection_mode") or "automatic"
+
     repository_depth = forms.ChoiceField(
         choices=(
             ("metadata", "Project overview"),
@@ -235,6 +256,11 @@ class ProposalGenerationForm(JobConfirmationForm):
                     data["selected_experiences"] = ids
         super().__init__(data, *args, **kwargs)
         self.fields["selected_experiences"].queryset = owned
+        # ChoiceField rejects forged/unapproved IDs before any model/provider call.
+        self.approved_repositories = approved_repository_choices(user)
+        self.fields["repository_ids"].choices = [
+            (item["id"], item["name"]) for item in self.approved_repositories
+        ]
         self.fields["selected_experiences"].help_text = (
             f"Choose up to {ai_limits.EXPERIENCE_COUNT} manually added experiences. "
             "Only those you select are considered; the others stay saved. "
@@ -244,6 +270,10 @@ class ProposalGenerationForm(JobConfirmationForm):
 
     def clean(self):
         cleaned = super().clean()
+        if (cleaned.get("repository_selection_mode") != "custom"
+                or not cleaned.get("use_connected_facts")):
+            # Do not accidentally send checked but invisible custom projects.
+            cleaned["repository_ids"] = []
         if self.missing_selection:
             self.add_error("selected_experiences", "Your full history does not fit. Explicitly choose which experiences to include.")
         try:
