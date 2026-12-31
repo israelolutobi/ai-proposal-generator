@@ -1,5 +1,6 @@
 from .research_intelligence import build_research_context, ResearchUnavailable
 from .profile_connections import selected_profile_context, selected_profile_evidence
+from .proposal_explanation import build_generation_explanation
 from django.db import DatabaseError, IntegrityError
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
@@ -101,6 +102,12 @@ def add_platform_display_metadata(proposal):
     proposal.is_submitted = has_submission(proposal, confirmation)
     proposal.submitted_at = proposal.used_at or (confirmation.confirmed_at if confirmation else None)
     proposal.has_outcome = getattr(proposal, "proposaloutcome", None) is not None
+    if proposal.is_submitted and not proposal.has_outcome:
+        proposal.display_status = "Submitted — Awaiting outcome"
+    elif proposal.has_outcome:
+        proposal.display_status = "Outcome: " + proposal.get_status_display()
+    else:
+        proposal.display_status = proposal.get_status_display()
 
     return proposal
 
@@ -443,10 +450,8 @@ def confirm_use_proposal(request, proposal_id):
                 proposal.used_at = proposal.used_at or confirmation.confirmed_at
                 # The model explicitly retains outcome statuses. Preserve its
                 # dashboard mirror when editing a submission with an outcome.
-                proposal.status = (
-                    outcome.status if outcome and outcome.status in valid_outcomes
-                    else proposal.status if proposal.status in valid_outcomes else "submitted"
-                )
+                proposal.status = (outcome.status if outcome and outcome.status in valid_outcomes
+                                   else "submitted")
                 proposal.save(update_fields=["used_by_user", "used_at", "status"])
                 return redirect("dashboard")
     platform_config = get_platform_config(form["platform"].value())
@@ -724,6 +729,8 @@ def confirm_job_features(request, job_post_id):
         id=job_post_id,
         user=request.user,
     )
+    # Resume only an owned opportunity; never accept a user-provided redirect URL.
+    request.session["proposalq_active_job_id"] = job_post.pk
 
     profile = FreelancerProfile.objects.filter(
         user=request.user
@@ -808,15 +815,29 @@ def confirm_job_features(request, job_post_id):
 
         # The per-job option lets the freelancer exclude ALL external facts
         # without disconnecting or changing their global preferences.
-        if form.cleaned_data.get("use_connected_facts"):
+        include_connected = bool(form.cleaned_data.get("use_connected_facts"))
+        repository_depth = form.cleaned_data.get("repository_depth", "metadata")
+        technical_details = {"context": "", "inspected": []}
+        if include_connected:
             profile_context += connected_evidence["context"]
+            technical_details = profile_connections.public_repository_details(
+                connected_evidence["repositories"], repository_depth
+            )
+            remaining = max(0, ai_limits.PROFILE_CONTEXT_CHARACTERS - len(profile_context))
+            if remaining:
+                profile_context += technical_details["context"][:remaining]
 
         # ---------------------------------------------------------
         # BUILD WORK EXPERIENCE CONTEXT
         # ---------------------------------------------------------
 
-        experience_context = ai_limits.experience_context(form.cleaned_data["selected_experiences"])
-
+        selected_experiences = list(form.cleaned_data["selected_experiences"])
+        experience_context = ai_limits.experience_context(selected_experiences)
+        explanation_snapshot = build_generation_explanation(
+            job_post, profile, selected_experiences, connected_evidence,
+            include_connected=include_connected, depth=repository_depth,
+            inspected_repositories=technical_details["inspected"],
+        )
 
         # ---------------------------------------------------------
         # BUILD CONFIRMED JOB CONTEXT
@@ -1156,6 +1177,7 @@ CONFIRMED JOB DETAILS
                     job_post=job_post,
                     final_text=generated_content,
                     content_type=content_type,
+                    generation_explanation=explanation_snapshot,
                     status="generated",
                 )
 
@@ -1169,6 +1191,7 @@ CONFIRMED JOB DETAILS
                 response_status = error.status
                 control_error = error
             else:
+                request.session.pop("proposalq_active_job_id", None)
                 dashboard_response = redirect("dashboard")
                 dashboard_response["Location"] += (
                     f"#proposal-{saved_proposal.pk}"
@@ -1187,6 +1210,15 @@ CONFIRMED JOB DETAILS
     platform_config = get_platform_config(
         job_post.platform
     )
+    # A preliminary text-only evidence check: no AI usage or GitHub fetch.
+    preview_experiences = (
+        [] if form.selection_required
+        else list(form.fields["selected_experiences"].queryset[:ai_limits.EXPERIENCE_COUNT])
+    )
+    evidence_preview = build_generation_explanation(
+        job_post, profile, preview_experiences, connected_evidence,
+        include_connected=bool(connected_evidence["context"]),
+    )
 
     response = render(
         request,
@@ -1197,6 +1229,7 @@ CONFIRMED JOB DETAILS
             "connected_context_preview": connected_evidence["context"],
             "connected_repositories_preview": connected_evidence["repositories"],
             "connected_profile_items_preview": connected_evidence["profile_items"],
+            "evidence_preview": evidence_preview,
             "ai_nonce": ai_form_nonce(request, ai_control.Operation.PROPOSAL_GENERATION, job_post.pk, fresh=admitted is not None or control_error is not None),
             "ai_regeneration": admitted is not None or request.GET.get("regenerate") == "1" or control_error is not None,
             "ai_allowance": control_error.metadata if control_error else {},
