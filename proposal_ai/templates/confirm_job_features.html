@@ -854,6 +854,7 @@
                   {% endif %}
                 </div>
               </div>
+              <div id="pq-automatic-repo-preview">
               {% if connected_repositories_preview %}
                 <details style="margin:14px 0">
                   <summary style="cursor:pointer;color:#93c5fd">Repositories currently in the proposed AI context ({{ connected_repositories_preview|length }})</summary>
@@ -870,6 +871,10 @@
               {% else %}
                 <p style="font-size:13px">No repository is currently in the suggested context. Switch to manual selection to include an approved project, or proceed using other saved information.</p>
               {% endif %}
+              </div>
+              <p id="pq-custom-repo-count" hidden role="status" aria-live="polite" style="color:#bfdbfe;font-size:13px;margin:12px 0">
+                Custom selection enabled. <strong data-pq-selected-count>0</strong> approved projects checked for this application. The final context is confirmed after you generate and may exclude some projects if it reaches the size limit.
+              </p>
               <details style="margin:15px 0">
                 <summary style="cursor:pointer;color:#93c5fd">See the exact imported information currently available to the generator</summary>
                 <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1120;border-radius:9px;padding:14px;font-family:inherit;line-height:1.6">{{ connected_context_preview|default:"No imported information selected for this opportunity." }}</pre>
@@ -1519,12 +1524,24 @@ document.addEventListener(
   "use strict";
   var modes = document.querySelectorAll('input[name="repository_selection_mode"]');
   var custom = document.getElementById("pq-custom-repositories");
+  var automaticPreview = document.getElementById("pq-automatic-repo-preview");
+  var customMessage = document.getElementById("pq-custom-repo-count");
+  var count = document.querySelector("[data-pq-selected-count]");
   if (!custom) return;
   function refresh() {
     var selected = document.querySelector('input[name="repository_selection_mode"]:checked');
-    custom.hidden = !selected || selected.value !== "custom";
+    var customMode = !!selected && selected.value === "custom";
+    custom.hidden = !customMode;
+    if (automaticPreview) automaticPreview.hidden = customMode;
+    if (customMessage) customMessage.hidden = !customMode;
+    if (count) {
+      count.textContent = String(document.querySelectorAll(
+        '#pq-custom-repositories input[name="repository_ids"]:checked'
+      ).length);
+    }
   }
   modes.forEach(function (radio) { radio.addEventListener("change", refresh); });
+  custom.addEventListener("change", refresh);
   refresh();
 })();
 </script>
