@@ -590,6 +590,9 @@
                               {% for name in summary.repository_sources %}{{ name }}{% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}
                             </p>
                             <p><strong>GitHub detail setting:</strong> {{ summary.depth_label }}</p>
+                            {% if summary.depth_unavailable %}
+                            <p style="color:#fbbf24">The selected public documentation was unavailable. The proposal used saved GitHub project metadata instead.</p>
+                            {% endif %}
                             {% if summary.inspected_repositories %}
                             <p><strong>Public documents checked:</strong> {% for name in summary.inspected_repositories %}{{ name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
                             {% endif %}
