@@ -129,6 +129,10 @@ software code coding repository repositories github freelance freelancer
 project projects application applications app apps tool tools solution solutions
 build building built create creating make making service services system systems
 experience experienced implement implementation job client clients
+no not none non preferred preference preferably required requirements requirement
+nice good great ideal suitable capable willing ability abilities various other
+some any all more less just only simple easy new existing ongoing additional
+ad hoc looking provide provided providing task tasks position role roles
 """.split())
 _MATCH_ALIASES = {
     "postgres": "postgresql", "postgresql": "postgresql",
@@ -182,12 +186,46 @@ def _repository_relevance(item, job_terms):
                for term in terms)
 
 
-def selected_profile_evidence(user, job=None):
+def approved_repository_choices(user, job=None):
+    """Globally approved projects that can be selected for a single application.
+
+    Only enabled, user-owned, previously approved public repository snapshots
+    are eligible. Job relevance only suggests; it does not decide user consent.
+    """
+    if not getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False):
+        return []
+    terms = _job_relevance_terms(job)
+    result = []
+    for source in ConnectedProfile.objects.filter(
+        user=user, include_in_proposals=True
+    ).order_by("provider"):
+        approved = set(source.selected_ids)
+        for item in source.facts:
+            if not isinstance(item, dict) or item.get("kind") != "repository":
+                continue
+            identifier = item.get("id")
+            if not isinstance(identifier, str) or identifier not in approved:
+                continue
+            score = _repository_relevance(item, terms) if job is not None else 0
+            result.append({
+                "id": identifier,
+                "name": clean(item.get("name"), 130),
+                "description": clean(item.get("description"), 170),
+                "language": clean(item.get("language"), 50),
+                "url": clean(item.get("url"), 500),
+                "suggested": job is not None and score >= 2,
+                "score": score,
+            })
+    return sorted(result, key=lambda row: (-row["score"], row["name"].lower(), row["id"]))
+
+
+def selected_profile_evidence(user, job=None, *, repository_ids=None):
     """Return one bounded, user-approved evidence snapshot for preview and AI.
 
-    For a specific job: include only matching selected repositories, ordered
-    by simple keyword relevance. Generic profile facts remain optional context.
-    This is text matching, not proof of authorship or guaranteed suitability.
+    Automatic mode suggests repositories with meaningful job-term overlaps.
+    Explicit mode can include any *already approved* repository, even when it
+    has no matching terms. In both modes only what fits the strict context budget
+    reaches generation; no GitHub code is fetched here.
     """
     empty = {"context": "", "repositories": [], "profile_items": []}
     if not getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False):
@@ -195,6 +233,7 @@ def selected_profile_evidence(user, job=None):
 
     title_terms, skills_terms, desc_terms = _job_relevance_terms(job)
     relevant_terms = (title_terms, skills_terms, desc_terms)
+    manual_ids = set(repository_ids) if repository_ids is not None else None
     profiles = []
     repositories = []
     for source in ConnectedProfile.objects.filter(
@@ -206,7 +245,8 @@ def selected_profile_evidence(user, job=None):
                 continue
             if item.get("kind") == "repository":
                 score = _repository_relevance(item, relevant_terms) if job is not None else 1
-                if score > 0:
+                if ((manual_ids is None and (job is None or score >= 2))
+                        or (manual_ids is not None and item.get("id") in manual_ids)):
                     repositories.append((score, source.get_provider_display(), item))
             else:
                 # Retain approved profile identity and legacy non-repo facts.
@@ -222,6 +262,7 @@ def selected_profile_evidence(user, job=None):
     lines = []
     shown_profiles = []
     shown_repositories = []
+    omitted_repositories = []
     for source_label, item in profiles:
         line = "- [" + source_label + "] " + clean(item.get("text"), 480)
         if len(line) + 1 <= remaining:
@@ -240,6 +281,8 @@ def selected_profile_evidence(user, job=None):
                 "url": clean(item.get("url"), 500),
                 "id": item.get("id"),
             })
+        else:
+            omitted_repositories.append(clean(item.get("name"), 130))
 
     if not lines:
         return empty
@@ -251,6 +294,8 @@ def selected_profile_evidence(user, job=None):
         ),
         "repositories": shown_repositories,
         "profile_items": shown_profiles,
+        "omitted_repository_names": omitted_repositories[:12],
+        "omitted_repository_count": len(omitted_repositories),
     }
 
 
