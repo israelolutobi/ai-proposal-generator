@@ -63,7 +63,7 @@
             line-height:1.6;
             margin-bottom:35px;
         ">
-            <strong style="color:#93c5fd;">Submitted — Awaiting outcome</strong><br>
+            {% if proposal.has_outcome %}<strong style="color:#93c5fd;">Outcome recorded: {{ proposal.get_status_display }}</strong>{% else %}<strong style="color:#93c5fd;">Submitted — Awaiting outcome</strong>{% endif %}<br>
             Review the opportunity and the content you submitted,
             then record what happened afterwards. Record a reply, interview,
             acceptance or rejection only once you have confirmation.
