@@ -204,6 +204,11 @@ class ProposalFlowDepthTests(TestCase):
         self.assertEqual(approved_repository_choices(self.user), [])
 
     def test_custom_selection_survives_preview_and_generates_exact_context(self):
+        ios_job = JobPost.objects.create(
+            user=self.user, job_title="iOS App Store publishing",
+            job_description="Build signing and provisioning for App Store Connect",
+            skills_required="iOS, Apple App Store, provisioning",
+        )
         ConnectedProfile.objects.create(
             user=self.user, provider="github", provider_user_id="manual-1",
             display_name="Dev", include_in_proposals=True,
@@ -217,7 +222,7 @@ class ProposalFlowDepthTests(TestCase):
                  "text": "Public repository dev/task-workflow-api; description: Automation scheduling."},
             ],
         )
-        page = self.client.get(reverse("confirm_job_features", args=[self.job.pk]))
+        page = self.client.get(reverse("confirm_job_features", args=[ios_job.pk]))
         self.assertContains(page, "Which GitHub projects should be considered?")
         self.assertContains(page, "dev/task-workflow-api")
         self.assertNotIn("dev/task-workflow-api", page.context["connected_context_preview"])
@@ -233,10 +238,10 @@ class ProposalFlowDepthTests(TestCase):
             patch("proposal_ai.views.ai_control.succeed", side_effect=lambda row, save: save()),
             patch("proposal_ai.views.services.generate_proposal", return_value=Mock(value="Evidence-based draft")) as ai,
         ):
-            response = self.client.post(reverse("confirm_job_features", args=[self.job.pk]), {
-                "job_title": self.job.job_title,
-                "job_description": self.job.job_description,
-                "skills_required": self.job.skills_required,
+            response = self.client.post(reverse("confirm_job_features", args=[ios_job.pk]), {
+                "job_title": ios_job.job_title,
+                "job_description": ios_job.job_description,
+                "skills_required": ios_job.skills_required,
                 "experience_selection_submitted": "1",
                 "generation_mode": "quick",
                 "use_connected_facts": "on",
@@ -249,7 +254,7 @@ class ProposalFlowDepthTests(TestCase):
         sent = ai.call_args.args[1]
         self.assertIn("dev/task-workflow-api", sent)
         self.assertNotIn("dev/python-api", sent)
-        proposal = Proposal.objects.get(user=self.user, job_post=self.job)
+        proposal = Proposal.objects.get(user=self.user, job_post=ios_job)
         explanation = proposal.generation_explanation
         self.assertEqual(explanation["repository_selection_mode"], "custom")
         self.assertEqual(explanation["repository_sources"], ["dev/task-workflow-api"])
