@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
-from .models import ConnectedProfile, FreelancerProfile, WorkExperience
+from .models import ConnectedProfile, FreelancerProfile, JobPost, WorkExperience
 
 PROVIDERS = {
     "github": {
@@ -39,6 +39,16 @@ MAX_GITHUB_REPOSITORY_PAGES = 10  # At most 1,000 public owned repositories per 
 def ensure_enabled():
     if not getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False):
         raise Http404
+
+
+def resume_application_url(request):
+    """A safe, owner-verified internal resume link; never trust next/return URLs."""
+    job_id = request.session.get("proposalq_active_job_id")
+    if type(job_id) is not int or not JobPost.objects.filter(
+        user=request.user, pk=job_id
+    ).exists():
+        return ""
+    return reverse("confirm_job_features", args=[job_id])
 
 
 def profile_source_cards(user):
@@ -342,6 +352,7 @@ def index(request):
         "cards": cards,
         "review": None,
         "has_imports": any(card["source"] for card in cards),
+        "return_to_application_url": resume_application_url(request),
     })
 
 
@@ -453,6 +464,7 @@ def review_all(request):
         "experiences": experiences,
         "source_count": len(sources),
         "approved_count": sum(s.display_selected_count for s in sources if s.include_in_proposals),
+        "return_to_application_url": resume_application_url(request),
     })
 
 
@@ -628,6 +640,7 @@ def review(request, provider):
     source.display_facts = presentation_facts(source.facts, source.provider)
     return render(request, "profile_connections.html", {
         "review": source, "selected_ids": source.selected_ids, "cards": [],
+        "return_to_application_url": resume_application_url(request),
     })
 
 @login_required
