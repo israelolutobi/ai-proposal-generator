@@ -816,7 +816,8 @@ def confirm_job_features(request, job_post_id):
         # The per-job option lets the freelancer exclude ALL external facts
         # without disconnecting or changing their global preferences.
         include_connected = bool(form.cleaned_data.get("use_connected_facts"))
-        repository_depth = form.cleaned_data.get("repository_depth", "metadata")
+        repository_depth = (form.cleaned_data.get("repository_depth", "metadata")
+                            if include_connected else "metadata")
         technical_details = {"context": "", "inspected": []}
         if include_connected:
             profile_context += connected_evidence["context"]
