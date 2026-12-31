@@ -175,6 +175,21 @@ class ProposalGenerationForm(JobConfirmationForm):
         initial=True,
         label="Consider my selected connected profile information for this proposal",
     )
+    repository_depth = forms.ChoiceField(
+        choices=(
+            ("metadata", "Project overview"),
+            ("readme", "README details"),
+            ("technical", "Technical overview"),
+        ),
+        initial="metadata",
+        required=False,
+        label="GitHub project detail",
+        widget=forms.RadioSelect,
+    )
+
+    def clean_repository_depth(self):
+        return self.cleaned_data.get("repository_depth") or "metadata"
+
     generation_mode = forms.ChoiceField(
         choices=(
             ("quick", "Quick"),
@@ -221,11 +236,10 @@ class ProposalGenerationForm(JobConfirmationForm):
         super().__init__(data, *args, **kwargs)
         self.fields["selected_experiences"].queryset = owned
         self.fields["selected_experiences"].help_text = (
-            f"Choose up to {ai_limits.EXPERIENCE_COUNT} experiences, with at most "
-            f"{ai_limits.EXPERIENCE_CONTEXT_CHARACTERS:,} formatted characters in total. "
-            "Only checked records are sent. Stored records are kept. "
-            + ("Your full history does not fit; choose a subset before generating." if self.selection_required
-               else "Your full history fits and is selected by default; you can change the selection.")
+            f"Choose up to {ai_limits.EXPERIENCE_COUNT} manually added experiences. "
+            "Only those you select are considered; the others stay saved. "
+            + ("Please choose a smaller group for this application." if self.selection_required
+               else "All your saved experiences are preselected, and you can untick any.")
         )
 
     def clean(self):
