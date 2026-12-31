@@ -599,6 +599,11 @@
                             <p><strong>Job keywords also found in GitHub summaries:</strong>
                               {% for term in summary.repository_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% empty %}No direct keyword overlaps found{% endfor %}
                             </p>
+                            {% if summary.technical_matches %}
+                            <p><strong>Job keywords also found in public README/file details:</strong>
+                              {% for term in summary.technical_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                            </p>
+                            {% endif %}
                             {% if summary.unmatched_terms %}
                             <p><strong>Job terms with no direct text match:</strong>
                               {% for term in summary.unmatched_terms %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}
