@@ -33,7 +33,11 @@ def build_generation_explanation(job, profile, experiences, connected_evidence, 
     manual_terms = _match_terms(profile_text + " " + experience_text)
     repository_terms = _match_terms(included.get("context", ""))
     technical_terms = _match_terms(technical_context if include_connected else "")
-    requested = sorted(_match_terms(job.skills_required or job.job_title))[:14]
+    # Prefer explicit skills and supplement with useful terms from the job
+    # title. Avoid alphabetical truncation dropping the main technical skill.
+    skills = sorted(_match_terms(job.skills_required))
+    title = sorted(_match_terms(job.job_title))
+    requested = (skills + [word for word in title if word not in skills])[:18]
     manual_matches = sorted(set(requested) & manual_terms)[:12]
     repository_matches = sorted(set(requested) & repository_terms)[:12]
     technical_matches = sorted(set(requested) & technical_terms)[:12]
