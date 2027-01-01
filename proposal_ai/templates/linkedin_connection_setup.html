@@ -1,0 +1,49 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>LinkedIn connection setup | ProposalQ</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+  <link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
+</head>
+<body>
+  {% include "partials/navbar.html" %}
+  <main class="pc-page">
+    <a class="pc-btn pc-btn--outline" href="{% url 'profile_connections' %}">&larr; Back to connections</a>
+    {% if return_to_application_url %}
+    <div class="pc-actions"><a class="pc-btn pc-btn--outline" href="{{ return_to_application_url }}">Return to current application</a></div>
+    {% endif %}
+    <section class="pc-intro">
+      <p class="pc-kicker">Developer setup · Optional connection</p>
+      <h1>LinkedIn profile connection</h1>
+      <p>ProposalQ's first LinkedIn integration uses LinkedIn's standard <strong>Sign In with LinkedIn using OpenID Connect</strong> product. This only imports a member's basic display name after they approve the request. It does not import work history, job titles, skills, qualifications or recommendations.</p>
+    </section>
+    <section class="pc-panel">
+      <h2>Connection status</h2>
+      <p>Feature enabled: <strong>{% if enabled %}Yes{% else %}No — disabled by default{% endif %}</strong></p>
+      <p>Client credentials configured: <strong>{% if configured %}Yes{% else %}No{% endif %}</strong></p>
+      <p>HTTPS callback: <strong>{% if secure_callback %}Yes{% else %}No — use HTTPS to test LinkedIn OAuth{% endif %}</strong></p>
+      <h2>Configure the LinkedIn application</h2>
+      <ol>
+        <li>Open the <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener noreferrer">LinkedIn Developer Portal</a>, create or select your application, then request the <strong>Sign In with LinkedIn using OpenID Connect</strong> product under <strong>Products</strong>.</li>
+        <li>In your app's <strong>Auth</strong> page, register an exact HTTPS redirect URL for your development environment:</li>
+      </ol>
+      <pre style="white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#0b1120;border-radius:9px;border:1px solid #334155">{{ callback_url }}</pre>
+      <p class="pc-muted">The callback above reflects this page's current URL. If you're viewing local HTTP, use an HTTPS development hostname/tunnel and load this page through that hostname to obtain the correct HTTPS callback. Register the HTTPS URL, not the local HTTP URL.</p>
+      <ol start="3">
+        <li>Configure the following environment variables privately in your development environment (not in source control or chat):</li>
+      </ol>
+      <pre style="white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#0b1120;border-radius:9px;border:1px solid #334155">LINKEDIN_CONNECTIONS_ENABLED=True
+LINKEDIN_CLIENT_ID=your-app-client-id
+LINKEDIN_CLIENT_SECRET=your-app-client-secret</pre>
+      <p>Restart Django after updating the environment. The LinkedIn connection button will become available after the feature is enabled and both credentials are present. This connection is a <strong>one-time import</strong>; access and ID tokens are not saved in your ProposalQ profile.</p>
+      <p class="pc-muted">This feature is independent of GitHub, is disabled in production unless separately enabled, and never asks for your LinkedIn password inside ProposalQ.</p>
+      <div class="pc-actions"><a class="pc-btn" href="{% url 'profile_connections' %}">Back to connections</a></div>
+    </section>
+  </main>
+</body>
+</html>
