@@ -569,8 +569,9 @@ def start(request, provider):
     if not client_id or not secret:
         if provider == "github":
             return redirect("profile_connection_github_setup")
-        messages.error(request, "This provider has not been configured for testing.")
-        return redirect("profile_connections")
+        if provider == "linkedin":
+            return redirect("profile_connection_linkedin_setup")
+        raise Http404
     state = secrets.token_urlsafe(32)
     pending = {"provider": provider, "state": state, "popup": request.GET.get("popup") == "1"}
     options = {
