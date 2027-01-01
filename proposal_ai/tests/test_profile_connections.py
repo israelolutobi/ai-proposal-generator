@@ -41,7 +41,7 @@ class ConnectedProfileTests(TestCase):
         # Developer setup must NOT appear in customer onboarding.
         self.assertNotContains(page, reverse("profile_connection_github_setup"))
         self.assertContains(page, "Developer configuration pending")
-        self.assertContains(page, "Connect GitHub")
+        self.assertContains(page, "Connection is not configured in this environment yet.")
         self.assertContains(page, "LinkedIn")
         self.assertContains(page, "Not enabled yet")
         self.assertContains(page, 'data-pq-source="upwork"')
