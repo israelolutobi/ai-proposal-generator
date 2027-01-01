@@ -5,6 +5,7 @@ on:
     branches:
       - feature/premium-ui-redesign
       - codex/optional-profile-connections-20261219
+      - codex/proposal-experience-depth-20261231
 
 permissions:
   contents: read
@@ -42,7 +43,7 @@ jobs:
           SECRET_KEY: test-only-placeholder-not-for-production
           APP_ENV: development
           DATABASE_URL: ''
-        run: python manage.py test proposal_ai.tests.test_profile_connections proposal_ai.tests.test_proposal_evidence_depth
+        run: python manage.py test proposal_ai.tests.test_profile_connections proposal_ai.tests.test_proposal_evidence_depth proposal_ai.tests.test_linkedin_connections
       - name: Regression smoke tests for profiles, generator modes and SEO
         env:
           SECRET_KEY: test-only-placeholder-not-for-production
