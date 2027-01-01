@@ -36,6 +36,38 @@ this policy is published.
     <li>Information submitted through any available support or contact channels.</li>
 </ul>
 
+<h3>2A. Optional Connected Profile Information (Development Feature)</h3>
+
+<p>
+If optional connections are enabled, users can choose to link GitHub or
+LinkedIn and review imported details before selecting what may be used
+in future AI-assisted proposals.
+</p>
+
+<ul>
+  <li>GitHub may supply publicly available repository names, descriptions,
+      primary programming languages and links, plus selected public profile details.
+      A user may additionally choose to reference public README excerpts or
+      top-level repository filenames when preparing a particular application.</li>
+  <li>The self-serve LinkedIn OpenID Connect product provides a basic member
+      display name and a provider-specific subject identifier for account linking.
+      It does not supply employment history, qualifications or skills through
+      this connection.</li>
+  <li>ProposalQ does not store provider OAuth access tokens or ID tokens after
+      the one-time import. Additional identity attributes such as LinkedIn email
+      address or profile photograph are not imported into ProposalQ.</li>
+  <li>Only saved, user-approved imported items may be considered when generating
+      proposals. A user can exclude them for a particular application and can
+      disconnect a provider to delete its imported snapshot and selections.</li>
+</ul>
+
+<p>
+Disconnecting does not retrospectively erase information the user already
+incorporated into an earlier generated proposal or submitted application;
+those records are handled separately. This connection feature and its
+privacy wording require review before any public deployment.
+</p>
+
 <h3>3. How Information Is Used</h3>
 
 <p>ProposalQ processes information to:</p>
