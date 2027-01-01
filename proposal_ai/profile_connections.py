@@ -596,12 +596,15 @@ def api_get(url, token, *, params=None):
     r.raise_for_status()
     return r.json()
 
-@sensitive_variables("code", "token", "response")
+@sensitive_variables("code", "token", "response", "token_data", "secret", "client_id")
 @login_required
 @require_GET
 def callback(request, provider):
     ensure_enabled()
     require_provider_enabled(provider)
+    if provider == "linkedin" and not request.is_secure():
+        messages.error(request, "LinkedIn account linking requires an HTTPS callback.")
+        return redirect("profile_connections")
     client_id, secret = credentials(provider)
     state = request.session.pop("profile_oauth_state", None) or {}
     supplied = request.GET.get("state", "")
