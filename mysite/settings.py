@@ -35,6 +35,9 @@ AUTH_RATE_LIMIT_ENABLED = boolean(os.environ, "AUTH_RATE_LIMIT_ENABLED", True)
 PROFILE_CONNECTIONS_ENABLED = boolean(os.environ, "PROFILE_CONNECTIONS_ENABLED", not IS_PRODUCTION)
 GITHUB_OAUTH_CLIENT_ID = os.getenv("GITHUB_OAUTH_CLIENT_ID", "")
 GITHUB_OAUTH_CLIENT_SECRET = os.getenv("GITHUB_OAUTH_CLIENT_SECRET", "")
+# LinkedIn OIDC is staged separately from GitHub and defaults OFF in every environment.
+# Enabling requires an approved LinkedIn OIDC product, credentials and HTTPS callback.
+LINKEDIN_CONNECTIONS_ENABLED = boolean(os.environ, "LINKEDIN_CONNECTIONS_ENABLED", False)
 LINKEDIN_CLIENT_ID = os.getenv("LINKEDIN_CLIENT_ID", "")
 LINKEDIN_CLIENT_SECRET = os.getenv("LINKEDIN_CLIENT_SECRET", "")
 
