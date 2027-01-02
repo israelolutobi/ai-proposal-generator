@@ -97,6 +97,10 @@
   <section class="pc-panel pc-compact-panel">
     <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h2>Profile Library</h2></div>
     <p>Manage your selected projects and manual experience together.</p>
+    {% if professional_import_enabled %}
+    <p>Import your own LinkedIn professional CSV export or relevant CV text, review each detail, and choose precisely what can be used when writing proposals. Imported data is separate from LinkedIn account sign-in.</p>
+    <div class="pc-actions"><a class="pc-btn" href="{% url 'professional_import' %}">Import LinkedIn experience or CV</a></div>
+    {% endif %}
     <div class="pc-actions">
       <a class="pc-btn" href="{% url 'profile_library' %}">Open Profile Library</a>
       <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Back to Dashboard</a>
@@ -114,6 +118,19 @@
         </details>
       </div>
       {% endif %}
+    {% endfor %}
+    {% for source in imported_sources %}
+      <div class="pc-account-danger" aria-label="{{ source.get_provider_display }} imported data removal">
+        <p>{{ source.get_provider_display }}: {{ source.selected_ids|length }} saved selection{{ source.selected_ids|length|pluralize }}. This is a user-supplied upload, not a LinkedIn API import.</p>
+        <div class="pc-actions"><a href="{% url 'profile_connection_review' source.provider %}" class="pc-btn pc-btn--outline">Review selected information</a></div>
+        <details class="pc-disconnect-details">
+          <summary class="pc-btn pc-btn--danger-outline">Delete {{ source.get_provider_display }} import</summary>
+          <form method="post" action="{% url 'profile_connection_disconnect' source.provider %}">{% csrf_token %}
+            <p>Delete this imported snapshot and saved selections? Manually entered information and other connections will remain.</p>
+            <button type="submit" name="confirm_disconnect" value="delete" class="pc-btn pc-btn--danger">Yes, delete uploaded professional data</button>
+          </form>
+        </details>
+      </div>
     {% endfor %}
   </section>
 
