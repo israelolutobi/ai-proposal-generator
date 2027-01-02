@@ -711,6 +711,8 @@ class ConnectedProfile(models.Model):
     class Provider(models.TextChoices):
         GITHUB = "github", "GitHub"
         LINKEDIN = "linkedin", "LinkedIn"
+        LINKEDIN_EXPORT = "linkedin_export", "LinkedIn CSV export (user-uploaded)"
+        CV_IMPORT = "cv_import", "CV excerpts (user-uploaded)"
         UPWORK = "upwork", "Upwork"
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                              related_name="connected_profiles")
