@@ -4,6 +4,8 @@ All data is synthetic. No LinkedIn API/AI calls, real personal information or
 raw file persistence in the database.
 """
 from io import BytesIO
+from pypdf import PdfWriter
+from pypdf.generic import NameObject, DictionaryObject, DecodedStreamObject
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -21,6 +23,30 @@ from proposal_ai.professional_import import parse_cv_text, parse_linkedin_csv_fi
 
 def csv_upload(name, data):
     return SimpleUploadedFile(name, data.encode("utf-8"), content_type="text/csv")
+
+
+def profile_pdf(text="Python developer with Django skills"):
+    """Make a native-text PDF using pypdf only; no private data or OCR."""
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=595, height=842)
+    font = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"),
+        NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"),
+    })
+    font_ref = writer._add_object(font)
+    page[NameObject("/Resources")] = DictionaryObject({
+        NameObject("/Font"): DictionaryObject({NameObject("/F1"): font_ref})
+    })
+    stream = DecodedStreamObject()
+    stream.set_data(
+        b"BT /F1 12 Tf 72 720 Td (" + text.encode("ascii") + b") Tj ET"
+    )
+    page[NameObject("/Contents")] = writer._add_object(stream)
+    output = BytesIO()
+    writer.write(output)
+    return SimpleUploadedFile("my-linkedin-profile.pdf", output.getvalue(),
+                              content_type="application/pdf")
 
 
 class ProfessionalParsingTests(SimpleTestCase):
@@ -196,6 +222,53 @@ class ProfessionalImportFlowTests(TestCase):
             self.assertNotIn("Python Developer", evidence["context"])
             self.assertNotContains(self.client.get(reverse("profile_library")),
                                    "Import LinkedIn experience or CV")
+
+    def test_one_file_pdf_import_preview_then_approval(self):
+        page = self.client.get(self.url)
+        self.assertContains(page, "No LinkedIn data archive or CSV download needed")
+        self.assertContains(page, "application/pdf")
+        response = self.client.post(self.url, {
+            "action": "preview",
+            "source": "cv_import",
+            "cv_file": profile_pdf(),
+        })
+        self.assertRedirects(response, self.url)
+        self.assertFalse(ConnectedProfile.objects.filter(user=self.user).exists())
+        preview = self.client.session["proposalq_professional_import_preview"]
+        self.assertEqual(preview["source"], "cv_import")
+        self.assertIn("Django skills", preview["facts"][0]["text"])
+        selected = preview["facts"][0]["id"]
+        self.assertRedirects(
+            self.client.post(self.url, {"action": "save", "selected_facts": [selected]}),
+            reverse("profile_library"),
+        )
+        source = ConnectedProfile.objects.get(user=self.user, provider="cv_import")
+        self.assertEqual(source.selected_ids, [selected])
+        self.assertNotIn("%PDF", str(source.facts))
+        self.assertNotIn("proposalq_professional_import_preview", self.client.session)
+
+    def test_invalid_and_image_only_pdfs_are_not_imported(self):
+        from pypdf import PdfWriter
+        for upload in (
+            SimpleUploadedFile("invalid.pdf", b"%PDF-not-really-a-document"),
+            SimpleUploadedFile("large.pdf", b"%PDF-" + b"0" * 1_500_001),
+        ):
+            result = self.client.post(self.url, {
+                "action": "preview", "source": "cv_import",
+                "cv_file": upload,
+            })
+            self.assertEqual(result.status_code, 200)
+            self.assertFalse(ConnectedProfile.objects.filter(user=self.user).exists())
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        output = BytesIO()
+        writer.write(output)
+        result = self.client.post(self.url, {
+            "action": "preview", "source": "cv_import",
+            "cv_file": SimpleUploadedFile("blank.pdf", output.getvalue()),
+        })
+        self.assertEqual(result.status_code, 200)
+        self.assertNotIn("proposalq_professional_import_preview", self.client.session)
 
     def test_unsafe_upload_is_rejected_and_never_kept(self):
         response = self.client.post(self.url, {
