@@ -586,6 +586,10 @@
                             <p><strong>Manual experiences considered:</strong>
                               {% for name in summary.manual_sources %}{{ name }}{% if not forloop.last %}, {% endif %}{% empty %}None selected{% endfor %}
                             </p>
+                            {% if summary.imported_sources %}
+                            <p><strong>Approved user-uploaded LinkedIn/CV items included in the AI context:</strong></p>
+                            <ul>{% for item in summary.imported_sources %}<li>{{ item }}</li>{% endfor %}</ul>
+                            {% endif %}
                             <p><strong>GitHub projects approved in your Profile Library:</strong> {{ summary.approved_repository_count|default:0 }}</p>
                             <p><strong>Project selection for this application:</strong>
                               {% if summary.repository_selection_mode == "custom" %}Manually selected{% else %}Automatically suggested{% endif %}
@@ -616,6 +620,16 @@
                             <p><strong>Job keywords also found in GitHub summaries:</strong>
                               {% for term in summary.repository_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% empty %}No direct keyword overlaps found{% endfor %}
                             </p>
+                            {% if summary.imported_matches %}
+                            <p><strong>Job keywords also found in user-uploaded professional information:</strong>
+                              {% for term in summary.imported_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                            </p>
+                            {% endif %}
+                            {% if summary.other_connected_matches %}
+                            <p><strong>Job keywords also found in other imported profile details:</strong>
+                              {% for term in summary.other_connected_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                            </p>
+                            {% endif %}
                             {% if summary.technical_matches %}
                             <p><strong>Job keywords also found in public README/file details:</strong>
                               {% for term in summary.technical_matches %}{{ term }}{% if not forloop.last %}, {% endif %}{% endfor %}
