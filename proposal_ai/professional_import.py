@@ -10,6 +10,8 @@ import io
 import re
 
 from django.core.exceptions import ValidationError
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 MAX_FILE_BYTES = 750_000
 MAX_TOTAL_BYTES = 1_500_000
@@ -17,6 +19,8 @@ MAX_FILES = 6
 MAX_FACTS = 40
 MAX_TEXT = 620
 MAX_CV_CHARACTERS = 12_000
+MAX_PDF_BYTES = 1_500_000
+MAX_PDF_PAGES = 8
 
 ALLOWED_CSV = {
     "positions.csv": "experience",
@@ -209,3 +213,50 @@ def parse_cv_text(text):
     if not results:
         raise ValidationError("No readable CV text was found.")
     return results
+
+
+def parse_profile_pdf(upload):
+    """Text-only PDF extraction for member-supplied profile/CV files.
+
+    PDF content is untrusted. Bound input size, page count, extracted text
+    and reject encrypted/image-only documents. No OCR, no network, no AI call
+    and no original PDF is retained. This dev-only feature needs further
+    hostile-file testing before any production rollout.
+    """
+    name = str(getattr(upload, "name", "") or "")
+    if not name.lower().endswith(".pdf"):
+        raise ValidationError("Choose a PDF file.")
+    if upload.size < 5 or upload.size > MAX_PDF_BYTES:
+        raise ValidationError("PDF must be smaller than 1.5 MB.")
+    data = upload.read(MAX_PDF_BYTES + 1)
+    if len(data) > MAX_PDF_BYTES or not data.startswith(b"%PDF-"):
+        raise ValidationError("This is not a valid supported PDF file.")
+    try:
+        reader = PdfReader(io.BytesIO(data), strict=True)
+        if reader.is_encrypted:
+            raise ValidationError("Password-protected PDFs cannot be imported.")
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise ValidationError("PDF has too many pages (maximum eight).")
+        text = []
+        for page in reader.pages:
+            # pypdf can decode large document content; reject up front when
+            # its compressed stream exceeds limits before text extraction.
+            contents = page.get_contents()
+            stream_length = len(contents.get_data()) if contents else 0
+            if stream_length > 800_000:
+                raise ValidationError("PDF page content is too large to extract safely.")
+            value = page.extract_text() or ""
+            if sum(len(v) for v in text) + len(value) > MAX_CV_CHARACTERS:
+                raise ValidationError("Extracted text exceeds the 12,000-character limit.")
+            text.append(value)
+    except ValidationError:
+        raise
+    except (PdfReadError, ValueError, TypeError, KeyError, IndexError, RecursionError, MemoryError):
+        raise ValidationError("Could not read this PDF. Try pasting your profile text instead.") from None
+    full_text = "\n\n".join(text).strip()
+    if not full_text:
+        raise ValidationError(
+            "This PDF has no selectable text. Copy profile text manually; "
+            "scanned/image-based PDFs are not supported."
+        )
+    return parse_cv_text(full_text)
