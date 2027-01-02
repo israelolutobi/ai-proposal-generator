@@ -4,10 +4,12 @@ from django.contrib.auth import views as auth_views
 from . import views
 from . import billing_views
 from . import profile_connections
+from . import professional_import_views
 
 
 urlpatterns = [
     path("connections/", profile_connections.index, name="profile_connections"),
+    path("connections/import-professional/", professional_import_views.import_professional, name="professional_import"),
     path("connections/toggle/<str:provider>/", profile_connections.toggle_source, name="profile_connection_toggle"),
     path("connections/setup/github/", profile_connections.github_setup, name="profile_connection_github_setup"),
     path("connections/setup/linkedin/", profile_connections.linkedin_setup, name="profile_connection_linkedin_setup"),
