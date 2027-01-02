@@ -194,8 +194,10 @@ def parse_cv_text(text):
     results = []
     for paragraph in paragraphs:
         while paragraph:
-            chunk = paragraph[:MAX_TEXT]
-            paragraph = paragraph[MAX_TEXT:]
+            # Leave space for the provenance prefix; otherwise _fact would
+            # truncate the end of each chunk, losing words between excerpts.
+            chunk = paragraph[:520]
+            paragraph = paragraph[520:]
             item = _fact("cv_excerpt", "CV excerpt " + str(len(results) + 1),
                          "User-provided CV excerpt: " + chunk)
             if item:
