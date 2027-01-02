@@ -41,8 +41,9 @@ class ConnectedProfileTests(TestCase):
         # Developer setup must NOT appear in customer onboarding.
         self.assertNotContains(page, reverse("profile_connection_github_setup"))
         self.assertContains(page, "Developer configuration pending")
-        self.assertContains(page, "Connect GitHub")
-        self.assertContains(page, 'data-pq-source="linkedin"')
+        self.assertContains(page, "Connection is not configured in this environment yet.")
+        self.assertContains(page, "LinkedIn")
+        self.assertContains(page, "Not enabled yet")
         self.assertContains(page, 'data-pq-source="upwork"')
         self.assertContains(page, "disabled")
         start = self.client.get(reverse("profile_connection_start", args=["github"]))
@@ -122,7 +123,7 @@ class ConnectedProfileTests(TestCase):
         self.assertNotContains(page, "Connect GitHub")
         sources = self.client.get(reverse("profile_connections"))
         self.assertContains(sources, "Connected accounts")
-        self.assertContains(sources, 'data-pq-source="linkedin"')
+        self.assertContains(sources, "LinkedIn")
         self.assertContains(sources, 'data-pq-source="upwork"')
         self.assertNotContains(sources, 'data-pq-source="manual"')
 
@@ -265,6 +266,7 @@ class ConnectedProfileTests(TestCase):
         self.assertFalse(profile.include_in_proposals)
         self.assertEqual(profile.selected_ids, [])
 
+    @override_settings(LINKEDIN_CONNECTIONS_ENABLED=True)
     def test_review_all_combines_multiple_consented_sources(self):
         github = ConnectedProfile.objects.create(
             user=self.user, provider="github", provider_user_id="11", display_name="Dev",

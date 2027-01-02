@@ -42,6 +42,30 @@ def ensure_enabled():
         raise Http404
 
 
+def linkedin_enabled():
+    return getattr(settings, "LINKEDIN_CONNECTIONS_ENABLED", False) is True
+
+
+def require_provider_enabled(provider):
+    if provider not in PROVIDERS:
+        raise Http404
+    if provider == "linkedin" and not linkedin_enabled():
+        raise Http404
+
+
+def linkedin_callback_transport_allowed(request):
+    """HTTPS always; local HTTP only for explicit development on loopback.
+
+    Never permit insecure callbacks on a public hostname or in production.
+    Some provider configurations may still reject HTTP localhost redirects.
+    """
+    if request.is_secure():
+        return True
+    if getattr(settings, "APP_ENV", "") != "development":
+        return False
+    return request.get_host().split(":")[0].lower() in ("localhost", "127.0.0.1")
+
+
 def resume_application_url(request):
     """A safe, owner-verified internal resume link; never trust next/return URLs."""
     job_id = request.session.get("proposalq_active_job_id")
@@ -56,12 +80,15 @@ def profile_source_cards(user):
     """One source chooser shared by onboarding and connection management."""
     imported = {source.provider: source for source in ConnectedProfile.objects.filter(user=user)}
     github_client, github_secret = credentials("github")
+    linkedin_client, linkedin_secret = credentials("linkedin")
     return [
         {"provider": "github", "label": "GitHub", "source": imported.get("github"),
          "configured": bool(github_client and github_secret),
          "developer_setup": bool(getattr(settings, "DEBUG", False) and user.is_staff)},
         {"provider": "linkedin", "label": "LinkedIn", "source": imported.get("linkedin"),
-         "configured": False},  # Phase 2: not offered until validated.
+         "available": linkedin_enabled(),
+         "configured": bool(linkedin_enabled() and linkedin_client and linkedin_secret),
+         "developer_setup": bool(getattr(settings, "DEBUG", False) and user.is_staff)},
         {"provider": "upwork", "label": "Upwork", "source": imported.get("upwork"),
          "configured": False},  # Phase 3: approval needed.
     ]
@@ -199,6 +226,9 @@ def approved_repository_choices(user, job=None):
     for source in ConnectedProfile.objects.filter(
         user=user, include_in_proposals=True
     ).order_by("provider"):
+        # Only GitHub repository records can be offered as source-code evidence.
+        if source.provider != "github":
+            continue
         approved = set(source.selected_ids)
         for item in source.facts:
             if not isinstance(item, dict) or item.get("kind") != "repository":
@@ -239,6 +269,8 @@ def selected_profile_evidence(user, job=None, *, repository_ids=None):
     for source in ConnectedProfile.objects.filter(
         user=user, include_in_proposals=True
     ).order_by("provider"):
+        if source.provider == "linkedin" and not linkedin_enabled():
+            continue
         selected = set(source.selected_ids)
         for item in source.facts:
             if not isinstance(item, dict) or item.get("id") not in selected:
@@ -407,16 +439,19 @@ def index(request):
 def toggle_source(request, provider):
     """Disable a source without deleting its import, or enable already-reviewed facts."""
     ensure_enabled()
-    if provider != "github":
+    require_provider_enabled(provider)
+    if provider not in ("github", "linkedin"):
         raise Http404
     source = get_object_or_404(ConnectedProfile, user=request.user, provider=provider)
     enabled = request.POST.get("enabled") == "on"
     if enabled and not source.selected_ids:
-        messages.info(request, "Review imported details before using GitHub in proposals.")
+        messages.info(request, "Review imported details before using this source in proposals.")
         return redirect("profile_connection_review", provider=provider)
     source.include_in_proposals = enabled
     source.save(update_fields=["include_in_proposals"])
-    messages.success(request, "GitHub has been " + ("included." if enabled else "excluded from future proposals."))
+    messages.success(request, source.get_provider_display() + " has been " + (
+        "included." if enabled else "excluded from future proposals."
+    ))
     return redirect("profile_connections")
 
 
@@ -430,6 +465,21 @@ def github_setup(request):
         "configured": bool(client_id and client_secret),
         "callback_url": callback_url(request, "github"),
         "homepage_url": request.build_absolute_uri(reverse("public_home")),
+    })
+
+
+@login_required
+@require_GET
+def linkedin_setup(request):
+    """Give the operator the exact redirect URI and minimal OIDC setup guidance."""
+    ensure_enabled()
+    client_id, client_secret = credentials("linkedin")
+    return render(request, "linkedin_connection_setup.html", {
+        "configured": bool(client_id and client_secret),
+        "enabled": linkedin_enabled(),
+        "callback_url": callback_url(request, "linkedin"),
+        "secure_callback": request.is_secure(),
+        "return_to_application_url": resume_application_url(request),
     })
 
 
@@ -455,6 +505,11 @@ def presentation_facts(facts, provider):
                     break
             fact["display_label"] = label
             fact["display_value"] = value
+        elif provider == "linkedin" and fact.get("id") == "name":
+            fact["display_label"] = "LinkedIn display name"
+            fact["display_value"] = str(fact.get("text") or "").removeprefix(
+                "LinkedIn display name: "
+            )
         shown.append(fact)
     return shown
 
@@ -480,7 +535,8 @@ def review_all(request):
             if not set(selected).issubset(allowed):
                 messages.error(request, "Some imported details could not be validated. Nothing was changed.")
                 return redirect("profile_connections_review_all")
-            choices[source.pk] = (selected, bool(selected))
+            available = source.provider != "linkedin" or linkedin_enabled()
+            choices[source.pk] = (selected, bool(selected) and available)
         with transaction.atomic():
             for source in sources:
                 selected, enabled = choices[source.pk]
@@ -518,12 +574,17 @@ def review_all(request):
 @require_GET
 def start(request, provider):
     ensure_enabled()
+    require_provider_enabled(provider)
+    if provider == "linkedin" and not linkedin_callback_transport_allowed(request):
+        messages.error(request, "Use HTTPS or local loopback in development to link LinkedIn.")
+        return redirect("profile_connection_linkedin_setup")
     client_id, secret = credentials(provider)
     if not client_id or not secret:
         if provider == "github":
             return redirect("profile_connection_github_setup")
-        messages.error(request, "This provider has not been configured for testing.")
-        return redirect("profile_connections")
+        if provider == "linkedin":
+            return redirect("profile_connection_linkedin_setup")
+        raise Http404
     state = secrets.token_urlsafe(32)
     pending = {"provider": provider, "state": state, "popup": request.GET.get("popup") == "1"}
     options = {
@@ -548,11 +609,15 @@ def api_get(url, token, *, params=None):
     r.raise_for_status()
     return r.json()
 
-@sensitive_variables("code", "token", "response")
+@sensitive_variables("code", "token", "response", "token_data", "secret", "client_id")
 @login_required
 @require_GET
 def callback(request, provider):
     ensure_enabled()
+    require_provider_enabled(provider)
+    if provider == "linkedin" and not linkedin_callback_transport_allowed(request):
+        messages.error(request, "LinkedIn account linking requires HTTPS outside local development.")
+        return redirect("profile_connections")
     client_id, secret = credentials(provider)
     state = request.session.pop("profile_oauth_state", None) or {}
     supplied = request.GET.get("state", "")
@@ -606,11 +671,26 @@ def callback(request, provider):
             user_id = str(info["id"])
             display = clean(info.get("name") or info.get("login"), 255)
         else:
-            # Standard LinkedIn OIDC supplies basic identity, NOT employment history.
+            # Standard LinkedIn OIDC offers a *lite identity profile*, not CV,
+            # job titles, education, work history, recommendations or endorsements.
+            # Use the authenticated bearer token only against LinkedIn userinfo.
+            # OIDC ID token, email and photo are intentionally not persisted.
             info = api_get("https://api.linkedin.com/v2/userinfo", token)
-            user_id = str(info["sub"])
-            display = clean(info.get("name"), 255)
-            facts = [{"id": "name", "text": "LinkedIn member display name: " + display}] if display else []
+            if not isinstance(info, dict):
+                raise ValueError("Unexpected LinkedIn profile response")
+            user_id = info.get("sub")
+            if not isinstance(user_id, str) or not (1 <= len(user_id) <= 255):
+                raise ValueError("Missing LinkedIn subject")
+            full_name = info.get("name")
+            if not isinstance(full_name, str) or not full_name.strip():
+                given = info.get("given_name")
+                family = info.get("family_name")
+                full_name = " ".join(part for part in (given, family)
+                                     if isinstance(part, str) and part.strip())
+            display = clean(full_name, 255)
+            facts = ([{"id": "name", "kind": "profile",
+                       "title": "LinkedIn display name",
+                       "text": "LinkedIn display name: " + display}] if display else [])
         if not facts or not user_id:
             raise ValueError("No usable facts")
         # Preserve prior approval for the same external identity and stable fact
@@ -662,8 +742,7 @@ def callback(request, provider):
 @require_http_methods(["GET", "HEAD", "POST"])
 def review(request, provider):
     ensure_enabled()
-    if provider not in PROVIDERS:
-        raise Http404
+    require_provider_enabled(provider)
     source = get_object_or_404(ConnectedProfile, user=request.user, provider=provider)
     if request.method == "POST":
         allowed = {item.get("id") for item in source.facts if isinstance(item, dict)}

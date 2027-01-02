@@ -66,8 +66,8 @@
 
   <section class="pc-intro">
     <p class="pc-kicker">Connected accounts</p>
-    <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="github" %}<h2>GitHub projects</h2></div>
-    <p>Tick the repositories or profile details you want to use, then save. When preparing an application, you can choose between project summaries, public README excerpts, or a technical overview of public file names. ProposalQ does not scan private files or verify that you wrote the code.</p>
+    <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h2>Imported account information</h2></div>
+    <p>Choose which imported details you approve for your proposals. GitHub imports public repository metadata, while standard LinkedIn sign-in imports only your display name, not your employment history or skills. In the proposal generator, you can choose GitHub project depth separately.</p>
     {% if sources %}
     <form method="post" action="{% url 'profile_library' %}" id="pc-library-form">
       {% csrf_token %}

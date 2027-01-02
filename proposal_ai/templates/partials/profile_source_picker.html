@@ -39,12 +39,45 @@
       {% endif %}
     </section>
     {% elif card.provider == "linkedin" %}
-    <section class="pc-choice pc-choice--upcoming">
-      <label class="pc-choice-label pc-choice-label--disabled">
-        <input type="checkbox" data-pq-source="linkedin" disabled>
-        <span><strong>LinkedIn</strong><small>Optional connection planned next. Only provider-approved details can be imported.</small></span>
-      </label>
-      <span class="pc-badge">Coming later</span>
+    <section class="pc-choice {% if card.available %}pc-choice--linkedin{% else %}pc-choice--upcoming{% endif %}">
+      <div class="pc-choice-label">
+        <span><strong>LinkedIn</strong><small>
+        {% if card.source %}
+          LinkedIn profile connected as {{ card.source.display_name }}.
+        {% elif card.available %}
+          Import your LinkedIn display name with your permission.
+        {% else %}
+          Optional LinkedIn connection is not enabled in this environment.
+        {% endif %}
+        Standard LinkedIn sign-in does not provide your jobs, skills, qualifications or employment history.
+        </small></span>
+      </div>
+      {% if card.source and card.available %}
+        {% if card.source.include_in_proposals and card.source.selected_ids %}
+          <span class="pc-badge pc-badge--ready">Name approved for proposals</span>
+        {% else %}
+          <span class="pc-badge">Review what to use</span>
+        {% endif %}
+        <div class="pc-actions">
+          <a class="pc-btn" href="{% url 'profile_connection_review' 'linkedin' %}">Review LinkedIn details</a>
+          {% if card.configured %}
+          <a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_start' 'linkedin' %}">Refresh LinkedIn connection</a>
+          {% endif %}
+        </div>
+      {% elif card.available and card.configured %}
+        <span class="pc-badge pc-badge--ready">Ready to connect</span>
+        <div class="pc-actions">
+          <a class="pc-btn" href="{% url 'profile_connection_start' 'linkedin' %}">Connect LinkedIn</a>
+        </div>
+      {% elif card.available %}
+        <span class="pc-badge">Developer setup required</span>
+        <div class="pc-actions"><a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_linkedin_setup' %}">LinkedIn connection setup</a></div>
+      {% else %}
+        <span class="pc-badge">Not enabled yet</span>
+        {% if card.developer_setup %}
+          <div class="pc-actions"><a class="pc-btn pc-btn--outline" href="{% url 'profile_connection_linkedin_setup' %}">LinkedIn developer setup</a></div>
+        {% endif %}
+      {% endif %}
     </section>
     {% elif card.provider == "upwork" %}
     <section class="pc-choice pc-choice--upcoming">
@@ -57,7 +90,7 @@
     {% endif %}
     {% endfor %}
   </div>
-  <p class="pc-picker-note">Connecting GitHub is optional. Only the information you select and save can be used for proposals.</p>
+  <p class="pc-picker-note">Connections are optional. Only information you select and save is considered for proposals. LinkedIn uses its basic OpenID Connect profile, not your employment or skills.</p>
 </div>
 <script>
 (function () {

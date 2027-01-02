@@ -18,7 +18,11 @@
   <section class="pc-intro">
     <p class="pc-kicker">Your information, your choice</p>
     <h1>Review {{ review.get_provider_display }} information</h1>
+    {% if review.provider == "linkedin" %}
+    <p>Review your LinkedIn display name. Standard LinkedIn sign-in does not share employment history, skills, qualifications or achievements with ProposalQ. Tick your name only if you want to allow it in future proposals.</p>
+    {% else %}
     <p>Select the projects or profile details you want to use, then save.</p>
+    {% endif %}
   </section>
   <section class="pc-panel">
     <form method="post">{% csrf_token %}
@@ -27,7 +31,7 @@
       <button type="button" class="pc-btn pc-btn--outline" onclick="document.querySelectorAll('[name=selected_facts]').forEach(function(x){x.checked=false})">Clear selections</button>
     </div>
     <label for="pc-review-filter" class="pc-search-label">Find an imported item</label>
-    <input id="pc-review-filter" class="pc-library-search" type="search" placeholder="Search GitHub projects..." data-pc-review-filter>
+    <input id="pc-review-filter" class="pc-library-search" type="search" placeholder="{% if review.provider == 'linkedin' %}Search imported LinkedIn details...{% else %}Search GitHub projects...{% endif %}" data-pc-review-filter>
     <div class="pc-scroll-list" data-pc-review-list tabindex="0" role="region" aria-label="Imported {{ review.get_provider_display }} items; scroll to browse">
     {% for fact in review.display_facts %}
       {% if fact.kind == "repository" %}
@@ -87,7 +91,7 @@
   <section class="pc-intro">
     <p class="pc-kicker">Optional connections</p>
     <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h1>Connected accounts</h1></div>
-    <p>Connect GitHub, then choose projects to use in proposals.</p>
+    <p>Choose which approved GitHub projects or LinkedIn basic identity details may be used for proposals. LinkedIn employment and skills are not imported by standard sign-in.</p>
     {% include "partials/profile_source_picker.html" %}
   </section>
   <section class="pc-panel pc-compact-panel">
@@ -97,18 +101,20 @@
       <a class="pc-btn" href="{% url 'profile_library' %}">Open Profile Library</a>
       <a class="pc-btn pc-btn--outline" href="{% url 'dashboard' %}">Back to Dashboard</a>
     </div>
-    {% for card in cards %}{% if card.provider == "github" and card.source %}
-      <div class="pc-account-danger" aria-label="GitHub connection removal">
-        <p>Disconnecting deletes your imported GitHub information and saved selections. Your manually entered profile and experience will be kept.</p>
+    {% for card in cards %}
+      {% if card.source and card.provider == "github" or card.source and card.provider == "linkedin" %}
+      <div class="pc-account-danger" aria-label="{{ card.label }} connection removal">
+        <p>Disconnecting {{ card.label }} deletes its imported information and saved selections. Your manually entered profile and experiences will be kept.</p>
         <details class="pc-disconnect-details">
-          <summary class="pc-btn pc-btn--danger-outline">Disconnect GitHub</summary>
-          <form method="post" action="{% url 'profile_connection_disconnect' 'github' %}">{% csrf_token %}
-            <p>Are you sure? You can reconnect later, but you will need to reselect imported projects.</p>
+          <summary class="pc-btn pc-btn--danger-outline">Disconnect {{ card.label }}</summary>
+          <form method="post" action="{% url 'profile_connection_disconnect' card.provider %}">{% csrf_token %}
+            <p>Are you sure? You can reconnect later and review imported information again.</p>
             <button type="submit" name="confirm_disconnect" value="delete" class="pc-btn pc-btn--danger">Yes, disconnect and delete imported data</button>
           </form>
         </details>
       </div>
-    {% endif %}{% endfor %}
+      {% endif %}
+    {% endfor %}
   </section>
 
 {% endif %}
