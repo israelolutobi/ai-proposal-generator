@@ -14,13 +14,13 @@ from django.db import transaction
 from django.core.exceptions import ValidationError
 
 from .models import ConnectedProfile, FreelancerProfile
-from .professional_import import MAX_CV_CHARACTERS, parse_cv_text, parse_linkedin_csv_files
+from .professional_import import MAX_CV_CHARACTERS, parse_cv_text, parse_linkedin_csv_files, parse_profile_pdf
 from .profile_connections import resume_application_url
 
 PREVIEW_KEY = "proposalq_professional_import_preview"
 SOURCE_LABELS = {
     "linkedin_export": "LinkedIn professional CSV export",
-    "cv_import": "CV text excerpts",
+    "cv_import": "Professional profile / CV excerpts",
 }
 
 
@@ -54,16 +54,20 @@ def import_professional(request):
                     upload = request.FILES.get("cv_file")
                     if upload and raw.strip():
                         raise ValidationError("Choose either a text CV file or pasted CV text.")
-                    if upload:
-                        if not str(upload.name or "").lower().endswith(".txt"):
-                            raise ValidationError("Only plain UTF-8 .txt CV files are accepted in this version.")
-                        if upload.size > MAX_CV_CHARACTERS * 4:
-                            raise ValidationError("CV text file is too large.")
-                        try:
-                            raw = upload.read(MAX_CV_CHARACTERS * 4 + 1).decode("utf-8-sig")
-                        except (UnicodeDecodeError, ValueError):
-                            raise ValidationError("CV file must be UTF-8 plain text.") from None
-                    facts = parse_cv_text(raw)
+                    if upload and str(upload.name or "").lower().endswith(".pdf"):
+                        # Local, bounded text extraction, no provider API or AI.
+                        facts = parse_profile_pdf(upload)
+                    else:
+                        if upload:
+                            if not str(upload.name or "").lower().endswith(".txt"):
+                                raise ValidationError("Choose a text-based PDF or plain UTF-8 .txt file.")
+                            if upload.size > MAX_CV_CHARACTERS * 4:
+                                raise ValidationError("CV text file is too large.")
+                            try:
+                                raw = upload.read(MAX_CV_CHARACTERS * 4 + 1).decode("utf-8-sig")
+                            except (UnicodeDecodeError, ValueError):
+                                raise ValidationError("CV file must be UTF-8 plain text.") from None
+                        facts = parse_cv_text(raw)
                 else:
                     raise ValidationError("Choose a supported professional import type.")
             except ValidationError as error:
