@@ -19,7 +19,10 @@
   <section class="pc-intro">
     <p class="pc-kicker">Your private professional information</p>
     <h1>My Profile Library</h1>
-    <p>Your professional details and GitHub projects, organised in one place.</p>
+    <p>Your manual professional details, selected GitHub projects, LinkedIn basic sign-in and reviewed CV/LinkedIn export information, organised in one place.</p>
+    {% if professional_import_enabled %}
+    <div class="pc-actions"><a class="pc-btn" href="{% url 'professional_import' %}">Import LinkedIn experience or CV</a></div>
+    {% endif %}
     <div class="pc-stat-grid" aria-label="Your profile library summary">
       <div class="pc-stat"><strong>{{ experiences|length }}</strong><span>Manual experience records</span></div>
       <div class="pc-stat"><strong>{{ source_count }}</strong><span>Imported sources</span></div>
@@ -67,7 +70,7 @@
   <section class="pc-intro">
     <p class="pc-kicker">Connected accounts</p>
     <div class="pc-section-title">{% include "partials/profile_icon.html" with icon="library" %}<h2>Imported account information</h2></div>
-    <p>Choose which imported details you approve for your proposals. GitHub imports public repository metadata, while standard LinkedIn sign-in imports only your display name, not your employment history or skills. In the proposal generator, you can choose GitHub project depth separately.</p>
+    <p>Approve the details you'd like to make available to proposals. GitHub imports public repository metadata; LinkedIn sign-in imports only a display name. Separately, you may upload selected professional CSV exports or paste CV text. Those are <strong>user-supplied</strong> records, not API-verified work or qualifications.</p>
     {% if sources %}
     <form method="post" action="{% url 'profile_library' %}" id="pc-library-form">
       {% csrf_token %}

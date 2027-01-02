@@ -46,10 +46,20 @@ def linkedin_enabled():
     return getattr(settings, "LINKEDIN_CONNECTIONS_ENABLED", False) is True
 
 
+def professional_import_enabled():
+    return (getattr(settings, "PROFILE_CONNECTIONS_ENABLED", False)
+            and getattr(settings, "PROFESSIONAL_IMPORT_ENABLED", False))
+
+
+IMPORTED_PROVIDERS = ("linkedin_export", "cv_import")
+
+
 def require_provider_enabled(provider):
-    if provider not in PROVIDERS:
+    if provider not in PROVIDERS and provider not in IMPORTED_PROVIDERS:
         raise Http404
     if provider == "linkedin" and not linkedin_enabled():
+        raise Http404
+    if provider in IMPORTED_PROVIDERS and not professional_import_enabled():
         raise Http404
 
 
@@ -271,6 +281,8 @@ def selected_profile_evidence(user, job=None, *, repository_ids=None):
     ).order_by("provider"):
         if source.provider == "linkedin" and not linkedin_enabled():
             continue
+        if source.provider in IMPORTED_PROVIDERS and not professional_import_enabled():
+            continue
         selected = set(source.selected_ids)
         for item in source.facts:
             if not isinstance(item, dict) or item.get("id") not in selected:
@@ -289,18 +301,37 @@ def selected_profile_evidence(user, job=None, *, repository_ids=None):
         repositories.sort(key=lambda entry: (-entry[0],
                           str(entry[2].get("name") or "").lower(),
                           str(entry[2].get("id") or "")))
+        # Prioritise selected professional experience that resembles the job,
+        # without treating keyword overlap as qualification verification.
+        def relevance(entry):
+            item_terms = _match_terms(entry[1].get("text", ""))
+            return sum((4 if term in title_terms else 0) +
+                       (5 if term in skills_terms else 0) +
+                       (1 if term in desc_terms else 0)
+                       for term in item_terms)
+        profiles.sort(key=lambda entry: -relevance(entry))
 
     remaining = 1700
+    remaining_imported = 950
+    omitted_profile_count = 0
     lines = []
     shown_profiles = []
     shown_repositories = []
     omitted_repositories = []
     for source_label, item in profiles:
         line = "- [" + source_label + "] " + clean(item.get("text"), 480)
-        if len(line) + 1 <= remaining:
+        is_imported = source_label in (
+            "LinkedIn CSV export (user-uploaded)", "CV excerpts (user-uploaded)"
+        )
+        if (len(line) + 1 <= remaining
+                and (not is_imported or len(line) + 1 <= remaining_imported)):
             lines.append(line)
             remaining -= len(line) + 1
-            shown_profiles.append(item)
+            if is_imported:
+                remaining_imported -= len(line) + 1
+            shown_profiles.append({**item, "_source": source_label})
+        else:
+            omitted_profile_count += 1
     for score, source_label, item in repositories:
         line = "- [" + source_label + "] " + clean(item.get("text"), 480)
         if len(line) + 1 <= remaining:
@@ -326,6 +357,7 @@ def selected_profile_evidence(user, job=None, *, repository_ids=None):
         ),
         "repositories": shown_repositories,
         "profile_items": shown_profiles,
+        "omitted_profile_count": omitted_profile_count,
         "omitted_repository_names": omitted_repositories[:12],
         "omitted_repository_count": len(omitted_repositories),
     }
@@ -426,8 +458,16 @@ def selected_profile_context(user, job=None):
 def index(request):
     ensure_enabled()
     cards = profile_source_cards(request.user)
+    imported_sources = (
+        list(ConnectedProfile.objects.filter(
+            user=request.user, provider__in=IMPORTED_PROVIDERS
+        ).order_by("provider"))
+        if professional_import_enabled() else []
+    )
     return render(request, "profile_connections.html", {
         "cards": cards,
+        "professional_import_enabled": professional_import_enabled(),
+        "imported_sources": imported_sources,
         "review": None,
         "has_imports": any(card["source"] for card in cards),
         "return_to_application_url": resume_application_url(request),
@@ -510,6 +550,9 @@ def presentation_facts(facts, provider):
             fact["display_value"] = str(fact.get("text") or "").removeprefix(
                 "LinkedIn display name: "
             )
+        elif provider in IMPORTED_PROVIDERS:
+            fact["display_label"] = clean(fact.get("title"), 150)
+            fact["display_value"] = clean(fact.get("text"), 620)
         shown.append(fact)
     return shown
 
@@ -535,7 +578,10 @@ def review_all(request):
             if not set(selected).issubset(allowed):
                 messages.error(request, "Some imported details could not be validated. Nothing was changed.")
                 return redirect("profile_connections_review_all")
-            available = source.provider != "linkedin" or linkedin_enabled()
+            available = (
+                (source.provider != "linkedin" or linkedin_enabled())
+                and (source.provider not in IMPORTED_PROVIDERS or professional_import_enabled())
+            )
             choices[source.pk] = (selected, bool(selected) and available)
         with transaction.atomic():
             for source in sources:
@@ -567,6 +613,7 @@ def review_all(request):
         "source_count": len(sources),
         "approved_count": sum(s.display_selected_count for s in sources if s.include_in_proposals),
         "return_to_application_url": resume_application_url(request),
+        "professional_import_enabled": professional_import_enabled(),
     })
 
 
@@ -772,7 +819,7 @@ def review(request, provider):
 @require_POST
 def disconnect(request, provider):
     ensure_enabled()
-    if provider not in PROVIDERS:
+    if provider not in PROVIDERS and provider not in IMPORTED_PROVIDERS:
         raise Http404
     if request.POST.get("confirm_disconnect") != "delete":
         messages.error(request, "Confirm the deletion before disconnecting the account.")

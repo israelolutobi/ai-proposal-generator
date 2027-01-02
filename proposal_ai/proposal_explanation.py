@@ -31,7 +31,28 @@ def build_generation_explanation(job, profile, experiences, connected_evidence, 
         for exp in experiences
     )
     manual_terms = _match_terms(profile_text + " " + experience_text)
-    repository_terms = _match_terms(included.get("context", ""))
+    # Distinguish actual GitHub repository summaries from user-supplied
+    # LinkedIn archive/CV information and other connected identity facts.
+    repository_text = " ".join(
+        " ".join(str(item.get(field, "") or "") for field in
+                 ("name", "description", "language"))
+        for item in repositories
+    )
+    connected_items = included.get("profile_items", [])
+    import_items = [
+        item for item in connected_items
+        if item.get("_source") in (
+            "LinkedIn CSV export (user-uploaded)", "CV excerpts (user-uploaded)"
+        )
+    ]
+    imported_text = " ".join(str(item.get("text", "") or "") for item in import_items)
+    other_connected_text = " ".join(
+        str(item.get("text", "") or "") for item in connected_items
+        if item not in import_items
+    )
+    repository_terms = _match_terms(repository_text)
+    imported_terms = _match_terms(imported_text)
+    other_connected_terms = _match_terms(other_connected_text)
     technical_terms = _match_terms(technical_context if include_connected else "")
     # Prefer explicit skills and supplement with useful terms from the job
     # title. Avoid alphabetical truncation dropping the main technical skill.
@@ -40,9 +61,14 @@ def build_generation_explanation(job, profile, experiences, connected_evidence, 
     requested = (skills + [word for word in title if word not in skills])[:18]
     manual_matches = sorted(set(requested) & manual_terms)[:12]
     repository_matches = sorted(set(requested) & repository_terms)[:12]
+    imported_matches = sorted(set(requested) & imported_terms)[:12]
+    other_connected_matches = sorted(set(requested) & other_connected_terms)[:12]
     technical_matches = sorted(set(requested) & technical_terms)[:12]
-    missing = sorted(set(requested) - manual_terms - repository_terms - technical_terms)[:12]
-    matched = sorted(set(manual_matches) | set(repository_matches) | set(technical_matches))
+    missing = sorted(set(requested) - manual_terms - repository_terms
+                     - imported_terms - other_connected_terms - technical_terms)[:12]
+    matched = set(manual_matches) | set(repository_matches) | set(imported_matches) | (
+        set(other_connected_matches) | set(technical_matches)
+    )
     # This is deliberately a cautious lexical warning, not an automated hiring score.
     warning = bool(requested and len(matched) < max(1, len(requested) // 3))
     names = [str(item.get("name", ""))[:130] for item in repositories[:6] if item.get("name")]
@@ -76,6 +102,14 @@ def build_generation_explanation(job, profile, experiences, connected_evidence, 
         ),
         "manual_matches": manual_matches,
         "repository_matches": repository_matches,
+        "omitted_connected_profile_items": included.get("omitted_profile_count", 0),
+        "imported_sources": [
+            str(item.get("_source", ""))[:60] + ": " +
+            str(item.get("title", item.get("category", "detail")))[:130]
+            for item in import_items[:12]
+        ],
+        "imported_matches": imported_matches,
+        "other_connected_matches": other_connected_matches,
         "technical_matches": technical_matches,
         "unmatched_terms": missing,
         "requirement_terms": requested,

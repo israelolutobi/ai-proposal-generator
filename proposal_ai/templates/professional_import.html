@@ -1,0 +1,112 @@
+{% load static %}
+<!doctype html><html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Import professional information | ProposalQ</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+<link rel="stylesheet" href="{% static 'css/navigation.css' %}">
+<link rel="stylesheet" href="{% static 'css/profile-connections.css' %}">
+</head><body>
+{% include "partials/navbar.html" %}
+<main class="pc-page">
+  <div class="pc-actions">
+    <a class="pc-btn pc-btn--outline" href="{% url 'profile_library' %}">&larr; Back to Profile Library</a>
+    {% if return_to_application_url %}
+      <a class="pc-btn pc-btn--outline" href="{{ return_to_application_url }}">Return to current application</a>
+    {% endif %}
+  </div>
+  <section class="pc-intro">
+    <p class="pc-kicker">Your information, reviewed by you</p>
+    <h1>Import professional details</h1>
+    <p>Import experience, skills and projects without waiting for a LinkedIn data archive. Copy the professional sections of your profile, upload a PDF, or use your existing CV. Review and approve individual excerpts before they can support a proposal. No AI credits are used.</p>
+  </section>
+  {% for message in messages %}<p class="pc-msg" role="status">{{ message }}</p>{% endfor %}
+
+  {% if preview %}
+    <section class="pc-panel">
+      <h2>Review {{ preview_source }} details</h2>
+      <p class="pc-muted">{{ preview.facts|length }} item{{ preview.facts|length|pluralize }} identified. <strong>Nothing has been saved.</strong> Unchecked items will not be approved for proposal use. Review descriptions for inaccuracies or private contact details before selecting.</p>
+      <form method="post" action="{% url 'professional_import' %}">
+        {% csrf_token %}<input type="hidden" name="action" value="save">
+        <div class="pc-actions">
+          <button class="pc-btn pc-btn--outline" type="button" id="pi-select-all">Select all</button>
+          <button class="pc-btn pc-btn--outline" type="button" id="pi-select-none">Clear selections</button>
+        </div>
+        <div class="pc-scroll-list" style="max-height:540px" role="region" aria-label="Professional import preview" tabindex="0">
+        {% for fact in preview.facts %}
+          <label class="pc-fact pc-profile-fact" style="display:flex;gap:14px;align-items:flex-start">
+            <input type="checkbox" name="selected_facts" value="{{ fact.id }}" style="margin-top:5px">
+            <span class="pc-profile-content">
+              <strong>{{ fact.title }}</strong>
+              <span>{{ fact.text }}</span>
+            </span>
+          </label>
+        {% endfor %}
+        </div>
+        <p class="pc-muted">Save replaces the previous imported snapshot for this source, including its earlier selections. GitHub, LinkedIn sign-in details and manually entered work experience remain unchanged. You can change approvals later in the Profile Library or delete the imported source.</p>
+        <div class="pc-actions"><button class="pc-btn" type="submit">Save approved items to Profile Library</button></div>
+      </form>
+      <form method="post" action="{% url 'professional_import' %}">
+        {% csrf_token %}<input type="hidden" name="action" value="cancel">
+        <button class="pc-btn pc-btn--outline" type="submit">Discard preview without saving</button>
+      </form>
+    </section>
+    <script>
+      (function(){
+        var boxes=Array.from(document.querySelectorAll('input[name="selected_facts"]'));
+        document.getElementById("pi-select-all").addEventListener("click",function(){boxes.forEach(function(x){x.checked=true;});});
+        document.getElementById("pi-select-none").addEventListener("click",function(){boxes.forEach(function(x){x.checked=false;});});
+      })();
+    </script>
+  {% else %}
+    <section class="pc-panel">
+      <p class="pc-kicker">Recommended · Quick import</p>
+      <h2>Import from your LinkedIn profile or CV</h2>
+      <p><strong>No LinkedIn data archive or CSV download needed.</strong> Choose whichever is easier:</p>
+      <ol>
+        <li><strong>Copy and paste:</strong> Open your own LinkedIn profile, copy relevant text from your <em>About</em>, <em>Experience</em>, <em>Education</em> and <em>Skills</em> sections, and paste it below.</li>
+        <li><strong>Upload a PDF:</strong> If your LinkedIn profile offers <em>More &rarr; Save to PDF</em>, save it and upload that PDF below. An ordinary text-based CV PDF works too. The option may not appear on every LinkedIn account or device.</li>
+      </ol>
+      <p class="pc-muted">This isn't an automatic LinkedIn API import. The profile content comes directly from you. ProposalQ reads only selectable text, not scanned images, and does not verify any claim. Remove private contact details before submitting.</p>
+      {% if existing_cv %}
+      <p class="pc-muted">A previously imported professional profile/CV snapshot exists. Saving a new one will replace that snapshot; your GitHub and LinkedIn sign-in connections are preserved.</p>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data" action="{% url 'professional_import' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="preview">
+        <input type="hidden" name="source" value="cv_import">
+        <label for="cv-text" class="pc-search-label">Paste LinkedIn professional sections or your CV</label>
+        <textarea id="cv-text" name="cv_text" rows="8" maxlength="12000" style="width:100%;padding:14px;border-radius:8px" placeholder="Example: Python developer specialising in Django and APIs...&#10;&#10;Experience: Backend developer at...&#10;&#10;Skills: Python, Django, Azure..."></textarea>
+        <label for="cv-file" class="pc-search-label" style="display:block;margin-top:14px">Or upload your LinkedIn profile/CV (PDF or .txt)</label>
+        <input id="cv-file" type="file" name="cv_file" accept=".pdf,.txt,application/pdf,text/plain">
+        <p class="pc-muted">One source at a time: either paste text or choose a file. PDF limit: 1.5 MB, eight pages. Text is extracted locally; the original file is not stored. Review individual excerpts before saving.</p>
+        <div class="pc-actions" style="margin-top:18px"><button class="pc-btn" type="submit">Preview my professional information</button></div>
+      </form>
+    </section>
+
+    <section class="pc-panel">
+      <details>
+        <summary style="cursor:pointer;font-weight:bold;font-size:1.1rem">Advanced: import individual LinkedIn data CSV files</summary>
+        <p style="margin-top:15px">This optional route is for members who already downloaded their data archive and want structured records. Most users should use the simpler profile text/PDF method above.</p>
+        <p><a href="https://www.linkedin.com/help/linkedin/answer/a1339364" target="_blank" rel="noopener noreferrer">How to request your own LinkedIn data</a></p>
+        <p class="pc-muted">Choose specific files only: <code>Positions.csv</code>, <code>Education.csv</code>, <code>Skills.csv</code>, <code>Certifications.csv</code>, <code>Projects.csv</code> and <code>Profile.csv</code>. Up to six files, 1.5 MB combined, 40 facts. Do not upload the full ZIP or files about your connections or messages.</p>
+        {% if existing_linkedin_export %}
+        <p class="pc-muted">A saved LinkedIn CSV snapshot exists. Saving a new CSV import replaces only that snapshot.</p>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" action="{% url 'professional_import' %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="preview">
+          <input type="hidden" name="source" value="linkedin_export">
+          <label for="linkedin-csv-files" class="pc-search-label">Choose individual LinkedIn professional CSV files</label>
+          <input id="linkedin-csv-files" type="file" name="csv_files" accept=".csv,text/csv" multiple required>
+          <div class="pc-actions" style="margin-top:18px"><button class="pc-btn" type="submit">Preview structured LinkedIn details</button></div>
+        </form>
+      </details>
+    </section>
+    <section class="pc-panel">
+      <h2>Privacy and review</h2>
+      <p>The uploaded file itself is not retained. Limited text excerpts are held temporarily in your server-side session for review; the preview is cleared when saved or discarded. Only the approved, source-labelled items are saved to your Profile Library. You can later remove the imported snapshot. Previous generated proposals may still contain previously approved information.</p>
+      <p class="pc-muted">Uploaded information is user-provided, not independently verified by LinkedIn or ProposalQ. The feature is disabled by default in production until separately approved and tested.</p>
+    </section>
+  {% endif %}
+</main></body></html>
