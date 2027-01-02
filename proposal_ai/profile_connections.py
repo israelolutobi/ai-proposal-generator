@@ -53,6 +53,19 @@ def require_provider_enabled(provider):
         raise Http404
 
 
+def linkedin_callback_transport_allowed(request):
+    """HTTPS always; local HTTP only for explicit development on loopback.
+
+    Never permit insecure callbacks on a public hostname or in production.
+    Some provider configurations may still reject HTTP localhost redirects.
+    """
+    if request.is_secure():
+        return True
+    if getattr(settings, "APP_ENV", "") != "development":
+        return False
+    return request.get_host().split(":")[0].lower() in ("localhost", "127.0.0.1")
+
+
 def resume_application_url(request):
     """A safe, owner-verified internal resume link; never trust next/return URLs."""
     job_id = request.session.get("proposalq_active_job_id")
@@ -562,8 +575,8 @@ def review_all(request):
 def start(request, provider):
     ensure_enabled()
     require_provider_enabled(provider)
-    if provider == "linkedin" and not request.is_secure():
-        messages.error(request, "LinkedIn requires an HTTPS callback. See connection setup.")
+    if provider == "linkedin" and not linkedin_callback_transport_allowed(request):
+        messages.error(request, "Use HTTPS or local loopback in development to link LinkedIn.")
         return redirect("profile_connection_linkedin_setup")
     client_id, secret = credentials(provider)
     if not client_id or not secret:
@@ -602,8 +615,8 @@ def api_get(url, token, *, params=None):
 def callback(request, provider):
     ensure_enabled()
     require_provider_enabled(provider)
-    if provider == "linkedin" and not request.is_secure():
-        messages.error(request, "LinkedIn account linking requires an HTTPS callback.")
+    if provider == "linkedin" and not linkedin_callback_transport_allowed(request):
+        messages.error(request, "LinkedIn account linking requires HTTPS outside local development.")
         return redirect("profile_connections")
     client_id, secret = credentials(provider)
     state = request.session.pop("profile_oauth_state", None) or {}
