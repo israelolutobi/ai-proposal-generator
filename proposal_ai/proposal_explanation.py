@@ -102,6 +102,7 @@ def build_generation_explanation(job, profile, experiences, connected_evidence, 
         ),
         "manual_matches": manual_matches,
         "repository_matches": repository_matches,
+        "omitted_connected_profile_items": included.get("omitted_profile_count", 0),
         "imported_sources": [
             str(item.get("_source", ""))[:60] + ": " +
             str(item.get("title", item.get("category", "detail")))[:130]
