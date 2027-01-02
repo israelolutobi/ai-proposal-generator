@@ -115,8 +115,9 @@ class LinkedInConnectionTests(TestCase):
                 params["redirect_uri"][0],
                 "http://localhost:8000/connections/callback/linkedin/",
             )
-            with patch("proposal_ai.profile_connections.requests.post") as exchange, (
-                patch("proposal_ai.profile_connections.requests.get") as fetch
+            with (
+                patch("proposal_ai.profile_connections.requests.post") as exchange,
+                patch("proposal_ai.profile_connections.requests.get") as fetch,
             ):
                 exchange.return_value = Mock()
                 exchange.return_value.json.return_value = {"access_token": "test-access-token"}
