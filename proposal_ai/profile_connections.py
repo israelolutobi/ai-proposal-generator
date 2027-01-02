@@ -301,18 +301,37 @@ def selected_profile_evidence(user, job=None, *, repository_ids=None):
         repositories.sort(key=lambda entry: (-entry[0],
                           str(entry[2].get("name") or "").lower(),
                           str(entry[2].get("id") or "")))
+        # Prioritise selected professional experience that resembles the job,
+        # without treating keyword overlap as qualification verification.
+        def relevance(entry):
+            item_terms = _match_terms(entry[1].get("text", ""))
+            return sum((4 if term in title_terms else 0) +
+                       (5 if term in skills_terms else 0) +
+                       (1 if term in desc_terms else 0)
+                       for term in item_terms)
+        profiles.sort(key=lambda entry: -relevance(entry))
 
     remaining = 1700
+    remaining_imported = 950
+    omitted_profile_count = 0
     lines = []
     shown_profiles = []
     shown_repositories = []
     omitted_repositories = []
     for source_label, item in profiles:
         line = "- [" + source_label + "] " + clean(item.get("text"), 480)
-        if len(line) + 1 <= remaining:
+        is_imported = source_label in (
+            "LinkedIn CSV export (user-uploaded)", "CV excerpts (user-uploaded)"
+        )
+        if (len(line) + 1 <= remaining
+                and (not is_imported or len(line) + 1 <= remaining_imported)):
             lines.append(line)
             remaining -= len(line) + 1
+            if is_imported:
+                remaining_imported -= len(line) + 1
             shown_profiles.append({**item, "_source": source_label})
+        else:
+            omitted_profile_count += 1
     for score, source_label, item in repositories:
         line = "- [" + source_label + "] " + clean(item.get("text"), 480)
         if len(line) + 1 <= remaining:
@@ -338,6 +357,7 @@ def selected_profile_evidence(user, job=None, *, repository_ids=None):
         ),
         "repositories": shown_repositories,
         "profile_items": shown_profiles,
+        "omitted_profile_count": omitted_profile_count,
         "omitted_repository_names": omitted_repositories[:12],
         "omitted_repository_count": len(omitted_repositories),
     }
