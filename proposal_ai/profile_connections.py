@@ -550,6 +550,9 @@ def presentation_facts(facts, provider):
             fact["display_value"] = str(fact.get("text") or "").removeprefix(
                 "LinkedIn display name: "
             )
+        elif provider in IMPORTED_PROVIDERS:
+            fact["display_label"] = clean(fact.get("title"), 150)
+            fact["display_value"] = clean(fact.get("text"), 620)
         shown.append(fact)
     return shown
 
