@@ -26,14 +26,14 @@
       <h2>Connection status</h2>
       <p>Feature enabled: <strong>{% if enabled %}Yes{% else %}No — disabled by default{% endif %}</strong></p>
       <p>Client credentials configured: <strong>{% if configured %}Yes{% else %}No{% endif %}</strong></p>
-      <p>HTTPS callback: <strong>{% if secure_callback %}Yes{% else %}No — use HTTPS to test LinkedIn OAuth{% endif %}</strong></p>
+      <p>Secure callback: <strong>{% if secure_callback %}HTTPS{% else %}HTTP — only supported by ProposalQ on localhost/127.0.0.1 in development{% endif %}</strong></p>
       <h2>Configure the LinkedIn application</h2>
       <ol>
         <li>Open the <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener noreferrer">LinkedIn Developer Portal</a>, create or select your application, then request the <strong>Sign In with LinkedIn using OpenID Connect</strong> product under <strong>Products</strong>.</li>
-        <li>In your app's <strong>Auth</strong> page, register an exact HTTPS redirect URL for your development environment:</li>
+        <li>In your app's <strong>Auth</strong> page, register the exact redirect URL for your development environment. HTTPS is recommended; for local development, ProposalQ also permits a loopback HTTP callback.</li>
       </ol>
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#0b1120;border-radius:9px;border:1px solid #334155">{{ callback_url }}</pre>
-      <p class="pc-muted">The callback above reflects this page's current URL. If you're viewing local HTTP, use an HTTPS development hostname/tunnel and load this page through that hostname to obtain the correct HTTPS callback. Register the HTTPS URL, not the local HTTP URL.</p>
+      <p class="pc-muted">The callback above reflects the URL you're using to view this page. For local testing from the same computer, try <code>http://localhost:8000/connections/callback/linkedin/</code> while running the development server on localhost. LinkedIn's official sample includes an HTTP localhost redirect, although acceptance may depend on your app's current portal validation. Use HTTPS for staging, public hosts and production. Register the exact URL including scheme, hostname, port and trailing slash; do not use a live production domain for local testing.</p>
       <ol start="3">
         <li>Configure the following environment variables privately in your development environment (not in source control or chat):</li>
       </ol>
