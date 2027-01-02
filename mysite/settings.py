@@ -38,6 +38,8 @@ GITHUB_OAUTH_CLIENT_SECRET = os.getenv("GITHUB_OAUTH_CLIENT_SECRET", "")
 # LinkedIn OIDC is staged separately from GitHub and defaults OFF in every environment.
 # Enabling requires an approved LinkedIn OIDC product, credentials and HTTPS callback.
 LINKEDIN_CONNECTIONS_ENABLED = boolean(os.environ, "LINKEDIN_CONNECTIONS_ENABLED", False)
+# Only local development by default; never accepts public uploads until separately approved.
+PROFESSIONAL_IMPORT_ENABLED = boolean(os.environ, "PROFESSIONAL_IMPORT_ENABLED", not IS_PRODUCTION)
 LINKEDIN_CLIENT_ID = os.getenv("LINKEDIN_CLIENT_ID", "")
 LINKEDIN_CLIENT_SECRET = os.getenv("LINKEDIN_CLIENT_SECRET", "")
 
