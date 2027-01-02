@@ -102,6 +102,48 @@ class LinkedInConnectionTests(TestCase):
         self.assertContains(page, "Connect LinkedIn")
         self.assertNotContains(page, "Coming later")
 
+    @override_settings(ALLOWED_HOSTS=["localhost", "127.0.0.1", "testserver"])
+    def test_local_http_works_only_on_loopback_in_development(self):
+        with override_settings(APP_ENV="development"):
+            local = self.client.get(
+                reverse("profile_connection_start", args=["linkedin"]),
+                HTTP_HOST="localhost:8000",
+            )
+            self.assertEqual(local.status_code, 302)
+            params = parse_qs(urlsplit(local.url).query)
+            self.assertEqual(
+                params["redirect_uri"][0],
+                "http://localhost:8000/connections/callback/linkedin/",
+            )
+            with patch("proposal_ai.profile_connections.requests.post") as exchange, (
+                patch("proposal_ai.profile_connections.requests.get") as fetch
+            ):
+                exchange.return_value = Mock()
+                exchange.return_value.json.return_value = {"access_token": "test-access-token"}
+                fetch.return_value = Mock()
+                fetch.return_value.json.return_value = {
+                    "sub": "test-member", "name": "Local Developer"
+                }
+                cb = self.client.get(
+                    reverse("profile_connection_callback", args=["linkedin"]),
+                    {"state": params["state"][0], "code": "test-local-code"},
+                    HTTP_HOST="localhost:8000",
+                )
+            self.assertEqual(cb.status_code, 302)
+            self.assertEqual(
+                ConnectedProfile.objects.get(user=self.user, provider="linkedin").display_name,
+                "Local Developer",
+            )
+        with override_settings(APP_ENV="production"):
+            denied = self.client.get(
+                reverse("profile_connection_start", args=["linkedin"]),
+                HTTP_HOST="localhost:8000",
+            )
+            self.assertRedirects(
+                denied, reverse("profile_connection_linkedin_setup"),
+                fetch_redirect_response=False,
+            )
+
     def test_insecure_callback_is_not_started_and_setup_has_no_secret(self):
         start = self.client.get(reverse("profile_connection_start", args=["linkedin"]))
         self.assertRedirects(start, reverse("profile_connection_linkedin_setup"))
